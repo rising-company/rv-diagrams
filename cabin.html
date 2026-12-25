@@ -769,6 +769,8 @@
         const red = outM({ color: 0xa80d12, roughness: 0.1, emissive: 0x2c0000, clearcoat: 1, clearcoatRoughness: 0.03, side: D });
         const clear = outM({ color: 0x6d767c, roughness: 0.06, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02, side: D });
         const orange = outM({ color: 0xf07a12, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, side: D });
+        const lens = outM({ color: 0xc3cbd1, roughness: 0.12, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.02, side: D });
+        const glow = outM({ color: 0xffffff, roughness: 0.2, emissive: 0xfff2d8, emissiveIntensity: 0.55, side: D });
         const dark = outM({ color: 0x0b0c0d, roughness: 0.95, side: D });
         const lay = (g, m, o) => put(g, m, AT, info, o);
 
@@ -791,10 +793,10 @@
         };
         const lower = {
           y0: 10, y1: 51.5,
-          w: spline([[10, 36], [12.5, 38], [18, 38.6], [32, 38.8], [44, 38.6], [49.4, 38], [50.9, 37.2], [51.5, 36]]),
+          w: spline([[10, 36], [12.5, 38], [18, 38.6], [32, 38.8], [44, 38.6], [49.8, 38.2], [51, 37.5], [51.5, 36.4]]),
           xr: spline([[10, 13], [13, 7], [15.6, 1.4], [17.6, 0.2], [26.4, 0], [30, 0.5], [35, 2.2], [40, 4.2], [44, 4.3], [49, 5.4], [51.5, 7]]),
-          xf: spline([[10, 184], [12.6, 191.4], [15.6, 194.4], [18, 195], [30, 195], [34, 194.2], [44, 193.6], [49.4, 193], [51, 191.6], [51.5, 189.4]]),
-          rf: 8.5, rr: 5, bow: 3.8, hood: true
+          xf: spline([[10, 184], [12.6, 191.4], [15.6, 194.8], [17.2, 195.4], [28.6, 195.4], [29.8, 194.9], [31, 193.7], [44, 193.4], [49.8, 193], [51, 192.2], [51.5, 190.6]]),
+          rf: 6.4, rr: 3.8, bow: 3, hood: true
         };
         const upper = {
           y0: 48, y1: 73.6,
@@ -1015,24 +1017,35 @@
           part(3, 2, 7, trim, 130.4, 50, m.z + s * 2.4, 0.8);
           part(5.2, 7.4, 10.4, paint, 129.8, 53, m.z + s * 8, 2.5);
           part(0.4, 6, 8.8, mirrorSkin(), 127.1, 53, m.z + s * 8, 0.15);
-          part(2, 1, 6, orange, 131.7, 52.4, m.z + s * 9.4, 0.4);
+          part(2, 0.9, 5, lens, 131.7, 52.8, m.z + s * 9.4, 0.4);
           // Roof rail on its feet.
           lay(tube([[28, 72.6, s * 25.4], [33, 75, s * 25.4], [70, 75.2, s * 25.2], [90, 74, s * 25], [99, 70.8, s * 25]], 0.85, { bend: 4 }), trim);
           for (const x of [58]) part(4, 2.6, 1.4, trim, x, 74, s * 25.3, 0.4);
 
           // Lamps. Seen from the front/rear for the face, from the side for the wrap.
           const q = (z0, z1, ya, yb, yc, yd) => [[s * z0, ya], [s * z1, yb], [s * z1, yc], [s * z0, yd]];
-          patch(lower, "f", q(17.2, 37.2, 33.4, 35.4, 42, 42.6), trim, 0.1, 0.08);
-          patch(lower, "f", q(17.8, 36.8, 34, 35.9, 41.6, 42.1), clear, 0.3, 0.1);
-          for (const z of [22.5, 28.6]) {
-            const p = on(lower, "f", s * z, 38.2, 0.35), n = on(lower, "f", s * z, 38.2, 1.35).sub(p).normalize();
-            put(lathe([[2.5, 0], [2.6, 0.3], [2.2, 0.5], [1.9, 0.2], [0, 0.55]], 32), bright, [AT[0] + p.x, AT[1] + p.y, p.z], info, { shadow: false }).quaternion.setFromUnitVectors(new V3(0, 1, 0), n);
+          // Headlamp: flat along the top, tapering back round the corner, with a row of LEDs beneath.
+          patch(lower, "f", q(19.6, 37.4, 31.2, 33.4, 42, 42), trim, 0.1, 0.04);
+          patch(lower, "f", q(20.3, 37.2, 31.8, 34, 41.5, 41.5), lens, 0.26, 0.04);
+          patch(lower, f, [[186.6, 35], [192.2, 33], [192.2, 42], [174.2, 42]], trim, 0.12, 0.02);
+          patch(lower, f, [[186.8, 35.7], [192, 33.6], [192, 41.5], [175.6, 41.5]], lens, 0.28, 0.02);
+          patch(lower, f, [[180, 39.2], [190.4, 38.6], [190.4, 41], [177, 41.1]], orange, 0.42, 0.05);
+          const dish = (z, y, r, off) => {
+            const p = on(lower, "f", s * z, y, off), n = on(lower, "f", s * z, y, off + 1).sub(p).normalize();
+            const at = [AT[0] + p.x, AT[1] + p.y, p.z];
+            put(lathe([[r, 0], [r * 1.04, 0.35], [r * 0.9, 0.5], [r * 0.78, 0.15]], 40), bright, at, info, { shadow: false }).quaternion.setFromUnitVectors(new V3(0, 1, 0), n);
+            put(lathe([[r * 0.8, 0.12], [r * 0.55, 0.5], [0, 0.7]], 40), glow, at, info, { shadow: false }).quaternion.setFromUnitVectors(new V3(0, 1, 0), n);
+          };
+          dish(32, 37.6, 2.7, 0.3);
+          dish(25.4, 37.6, 2.3, 0.3);
+          for (let j = 0; j < 8; j++) {
+            const p = on(lower, "f", s * (21.6 + j * 1.75), 33 + j * 0.16, 0.4);
+            part(0.4, 0.8, 0.95, glow, p.x, p.y, p.z, 0.15);
           }
-          patch(lower, f, [[175.5, 39], [189.4, 37.8], [189.4, 41.2], [173.6, 41.8]], orange, 0.55, 0.1);
-          {
-            const p = on(lower, "f", s * 28, 22, 0.2), n = on(lower, "f", s * 28, 22, 1.2).sub(p).normalize();
-            put(lathe([[2.4, 0], [2.4, 0.5], [1.9, 0.6], [1.7, 0.2], [0, 0.4]], 32), bright, [AT[0] + p.x, AT[1] + p.y, p.z], info, { shadow: false }).quaternion.setFromUnitVectors(new V3(0, 1, 0), n);
-          }
+          // Fog lamp in its square bezel.
+          patch(lower, "f", q(28.6, 35.6, 18.6, 18.6, 25.2, 25.2), bright, 0.16, 0.05);
+          patch(lower, "f", q(29.2, 35, 19.2, 19.2, 24.6, 24.6), trim, 0.3, 0.05);
+          dish(32.1, 21.9, 2.3, 0.35);
           // Tail lamps: a slanted inner half on the tailgate, the outer half wrapping the corner.
           const lamp = (z0, z1, z2, z3, ya, yb) => [[s * z0, ya], [s * z1, ya], [s * z2, yb], [s * z3, yb]];
           patch(lower, "b", lamp(21.6, 38.2, 36.2, 26, 40, 51), trim, 0.08, 0.04, 26, 14);
@@ -1069,13 +1082,20 @@
         }
 
         // Nose: grille with chrome bars, lower intake, blank plate.
-        patch(lower, "f", [[-15.6, 31], [15.6, 31], [16.8, 42], [-16.8, 42]], trim, 0.12, 0.08, 24, 8);
-        for (let j = 0; j < 4; j++) line(lower, "f", [[-15.6 - j * 0.25, 32.7 + j * 2.6], [15.6 + j * 0.25, 32.7 + j * 2.6]], bright, 0.72, 0.35);
-        line(lower, "f", [[-15.7, 30.8], [-17, 42.3], [17, 42.3], [15.7, 30.8], [-15.7, 30.8]], bright, 0.42, 0.2);
-        patch(lower, "f", [[-17.6, 21.4], [17.6, 21.4], [18.4, 25.6], [-18.4, 25.6]], trim, 0.12, 0.1, 24, 6);
-        line(lower, "f", [[-17.4, 23.5], [17.4, 23.5]], dark, 0.4, 0.3);
+        const GRILLE = [[-16.4, 29.6], [-20.2, 33.4], [-21.4, 41.8], [21.4, 41.8], [20.2, 33.4], [16.4, 29.6], [-16.4, 29.6]];
+        const wide = (y) => (y < 33.4 ? 16.4 + (y - 29.6) : 20.2 + (y - 33.4) * 0.143);
+        lay(gridGeo(30, 16, (u, v) => { const y = 29.6 + 12.2 * v; return on(lower, "f", (2 * u - 1) * wide(y), y, 0.14); }), dark, { shadow: false });
+        for (let j = 0; j < 5; j++) {
+          const y = 31.3 + j * 2.2, z = wide(y) - 0.7;
+          lay(gridGeo(30, 4, (u, v) => on(lower, "f", (2 * u - 1) * z, y + (v - 0.5) * 1.35, 0.45 + 0.4 * Math.sin(v * Math.PI))), alloy);
+        }
+        line(lower, "f", GRILLE, bright, 0.62, 0.35);
+        // One wide lower intake with the bare plate bracket in the middle.
+        patch(lower, "f", [[-21.8, 20.4], [21.8, 20.4], [21.8, 24.8], [-21.8, 24.8]], dark, 0.14, 0.03, 30, 6);
+        for (const y of [21.7, 23.3]) line(lower, "f", [[-21.2, y], [21.2, y]], trim, 0.3, 0.25);
+        patch(lower, "f", [[-7.2, 20.3], [7.2, 20.3], [7.2, 24.9], [-7.2, 24.9]], trim, 0.7, 0.03, 8, 4);
+        line(lower, "f", [[-36.4, 42.9], [-21.6, 42.7], [21.6, 42.7], [36.4, 42.9]], dark, 0.12, 0.03); // bonnet shut line
         const plateMat = outM({ color: 0xd8d9d4, roughness: 0.4, side: D });
-        patch(lower, "f", [[-6, 20.6], [6, 20.6], [6, 26.4], [-6, 26.4]], plateMat, 0.9, 0.02, 8, 4);
         // Three-ring emblem, front and rear.
         const emblem = (from, y, k) => {
           for (const [rx, ry, dy] of [[2.9, 2, 0], [0.95, 1.9, 0], [1.9, 0.85, 0.95]]) {
@@ -1083,7 +1103,7 @@
             lay(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 72, 0.24 * k, 8, true), bright, { shadow: false });
           }
         };
-        emblem("f", 36.8, 1.2);
+        emblem("f", 35.9, 1.2);
 
         // Tailgate: shut lines, garnish with the name, blank plate, step pad, hitch receiver.
         line(lower, "b", [[-31.2, 28], [-32, 34], [-32.9, 39.8], [-32.9, 50]], dark, 0.15, 0.3);
