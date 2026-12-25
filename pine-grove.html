@@ -311,6 +311,7 @@
         text-align: center;
         text-shadow: none;
       }
+      @media (max-width: 640px) { .nav-row { flex-wrap: nowrap; overflow-x: auto; max-width: calc(100vw - 32px); scrollbar-width: none; } .nav-row > * { flex: none; } }
     </style>
     <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
@@ -362,7 +363,25 @@
           <button data-jump="shore">Shore</button>
           <button data-jump="coast">From the bay</button>
         </div>
-        <div class="note">The lane to the shore may be private. This model doesn't show a right of access. Not affiliated with the property. Map data © OpenStreetMap contributors.</div>
+        <div class="nav-title">// Go inside</div>
+        <div class="nav-row">
+          <button data-jump="in-office">Office</button>
+          <button data-jump="in-laundry">Laundry</button>
+          <button data-jump="in-kitchen">House kitchen</button>
+          <button data-jump="in-living">Living room</button>
+          <button data-jump="in-porch">Sun porch</button>
+          <button data-jump="in-upstairs">Upstairs</button>
+          <button data-jump="in-3">3</button>
+          <button data-jump="in-4">4</button>
+          <button data-jump="in-5">5</button>
+          <button data-jump="in-6">6</button>
+          <button data-jump="in-7">7</button>
+          <button data-jump="in-8">8</button>
+          <button data-jump="in-9">9</button>
+          <button data-jump="in-10">10</button>
+          <button data-jump="in-11">11</button>
+        </div>
+        <div class="note">The lane to the shore may be private. This model doesn't show a right of access. Rooms are approximate; Cottages 3 and 4 are assumed. Not affiliated with the property. Map data © OpenStreetMap contributors.</div>
       </div>
       <div class="controls-hint" id="hint-orbit"><p><span>DRAG</span> to turn</p><p><span>RIGHT-DRAG</span> to move</p><p><span>SCROLL</span> to zoom</p></div>
       <div class="controls-hint" id="hint-walk" hidden><p><span>W A S D</span> to walk</p><p><span>SHIFT</span> to run</p><p><span>DRAG</span> to look</p><p><span>CLICK</span> the ground to go there</p></div>
@@ -393,6 +412,7 @@
     <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.min.js" />
     <script src="render-kit.js"></script>
     <script src="assets/pine-grove-data.js"></script>
+    <script src="assets/pine-grove-rooms.js"></script>
     <script src="assets/pine-grove-scene.js"></script>
   </body>
 </html>

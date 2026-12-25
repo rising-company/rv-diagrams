@@ -17,7 +17,7 @@
   const ints = (s) => new Int16Array(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer);
   function heightGrid(g, scale) {
     const h = ints(g.h), w = (g.x1 - g.x0) / g.step + 1;
-    return { ...g, w, rows: h.length / w, at: (i, j) => h[i * w + j] / scale };
+    return { ...g, h, w, rows: h.length / w, at: (i, j) => h[i * w + j] / scale };
   }
   const near = heightGrid(D.near, 100), mid = heightGrid(D.mid, 100), far = heightGrid(D.far, 50);
   const inside = (g, e, n, m = 0) => e >= g.x0 + m && e <= g.x1 - m && n >= g.y0 + m && n <= g.y1 - m;
@@ -30,6 +30,16 @@
   }
   const groundY = (e, n) => sample(inside(near, e, n) ? near : inside(mid, e, n) ? mid : far, e, n);
   const SEA = 0.4;
+
+  // The elevation data smears the bank beside the garage across the pavement. In the photos the apron is
+  // level at the garage door and a stone wall holds the bank, so grade it. X runs seaward, Z away from the wall.
+  const WING = { at: [-36.7, -5.2], y: groundY(-36.7, -5.2), apron: (X) => (X < -3.2 ? 0.16 : 0.16 - 0.36 * clamp((X + 3.2) / 10.2, 0, 1)) };
+  for (let i = 0; i < near.rows; i++)
+    for (let j = 0; j < near.w; j++) {
+      const e = near.x0 + j * near.step - WING.at[0], n = near.y1 - i * near.step - WING.at[1], X = e * 0.788 - n * 0.615, Z = -e * 0.615 - n * 0.788;
+      const k = clamp((X + 8.9) / 1.2, 0, 1) * clamp((11.5 - X) / 3.5, 0, 1) * clamp((Z - 0.5) / 1.5, 0, 1) * clamp((12 - Z) / 5, 0, 1);
+      if (k > 0) near.h[i * near.w + j] = Math.round(lerp(near.at(i, j), WING.y + WING.apron(X), k) * 100);
+    }
 
   // ─── Site plan, from the drone photos ──────────────────────────────────────────────────────
   const ROAD = [0.615, 0.788]; // unit vector along Route 1, toward Lincolnville Beach
@@ -59,6 +69,29 @@
     return m;
   };
 
+  const deckLog = { depth: 2.4, width: 5.2, mat: "stain", stairs: "z-" };
+  const COTTAGES = [
+    { no: 3, name: "Beech Hill", type: "STUDIO · LOG CABIN", at: [-78.6, -36.2], L: 6, W: 5, siding: "log", roof: "oldRoof", deck: deckLog, windows: [["z-", 1.2], ["z+", 1.5], ["z+", -1.8]], desc: "Position matched to aerial photos." },
+    { no: 4, name: "Lily Pond", type: "STUDIO · LOG CABIN", at: [-76.2, -28.4], L: 6, W: 5, siding: "log", roof: "oldRoof", deck: deckLog, windows: [["z-", 1.2], ["z+", 1.5], ["z+", -1.8]], desc: "Position matched to aerial photos." },
+    { no: 5, name: "Fernalds Neck", type: "STUDIO · LOG CABIN", at: [-73.6, -20], L: 6.2, W: 5.2, siding: "log", roof: "oldRoof", deck: deckLog, windows: [["z-", 1.2], ["z+", 1.5], ["z+", -1.8]], desc: "Position matched to aerial photos." },
+    { no: 6, name: "Murray Hill", type: "STUDIO · LOG, GREY FRONT", at: [-67.8, -10.2], L: 6.2, W: 4.8, siding: "log", front: "clap", roof: "oldRoof", deck: { depth: 2, width: 4.8, stairs: "z-" }, windows: [["z+", 1.2], ["z-", 1.2], ["z-", -2.3, 0.6, 0.8]], desc: "Position matched to aerial photos." },
+    { no: 7, name: "Moose Point", type: "1 BEDROOM", at: [-62.8, 3.3], L: 9.6, W: 5.6, raise: 1.1, doorAt: ["z+", 1.2], deck: { depth: 3, width: 7.1, off: 0.55, skirt: "white", landing: 0.6 }, windows: [["z+", 3.2], ["z+", -0.9, 0.7, 0.8], ["z-", 2.2], ["z-", -0.9, 0.7, 0.8], ["z-", -3.3]], desc: "The highest deck, facing the bay." },
+    { no: 8, name: "Bald Rock Mountain", type: "2 BEDROOM", at: [-50.7, 18.5], L: 6.6, W: 6.4, raise: 0.5, door: 1.6, wins: [-1.9, -0.2], deck: { side: "z+", depth: 3, width: 5, shift: 1.1, exit: 1 }, windows: [["x+", -1.3], ["x+", 1.3], ["x-", -0.35], ["x-", 0.75], ["z-", -1.7], ["z-", 1.6]], desc: "Position matched to aerial photos." },
+    { no: 9, hinge: 1, name: "Mount Megunticook", type: "2 BEDROOM", at: [-43.5, 26.9], L: 8.6, W: 5, turn: Math.PI / 2, door: 1.1, wins: [-2.7, -0.6, 3.2], deck: { side: "z+", depth: 2.3, width: 4.6, shift: -0.3, exit: -1, inner: true }, windows: [["x-", -1.2], ["x-", 1.2], ["z-", -1], ["z-", 3], ["x+", 0.6]], desc: "Position estimated from ground photos and the slope: trees hide it from the air." },
+    { no: 10, hinge: 1, name: "Tanglewood", type: "1 BEDROOM", at: [-58.2, -47.3], L: 8, W: 4.6, turn: Math.PI, raise: 0.7, deck: { side: "z+", depth: 2.2, width: 7.4, mat: "greyDeck", shade: "sand" }, windows: [["x+", 0], ["z-", -0.6], ["z-", 2.8]], desc: "Beside the parking lot." },
+    { no: 11, name: "Maiden Cliff", type: "STUDIO", at: [-23.6, 35.4], L: 6, W: 6, turn: Math.PI, raise: 0.25, rise: 1.5, windows: [["x-", -0.95, 0.7, 0.9], ["z+", 1.6]], desc: "Ground-level patio, nearest the owner's yard." }
+  ];
+  for (const c of COTTAGES) c.floor = groundY(...c.at) + (c.raise ?? 0.9);
+  const HOUSE = { at: [-25.9, -4.7], yaw: YAW + Math.PI / 2 };
+  HOUSE.y = groundY(...HOUSE.at) + 0.55;
+  // Keep the ground under each building below its floor
+  for (const [at, yaw, X0, X1, Z0, Z1, top] of [...COTTAGES.map((c) => [c.at, YAW + (c.turn || 0), -c.L / 2, c.L / 2, -c.W / 2, c.W / 2, c.floor - Math.min(0.35, (c.raise ?? 0.9) * 0.6)]), [HOUSE.at, HOUSE.yaw, -5.3, 5.3, -3.7, 6.5, HOUSE.y - 0.35]])
+    for (let i = 0; i < near.rows; i++)
+      for (let j = 0; j < near.w; j++) {
+        const e = near.x0 + j * near.step - at[0], n = near.y1 - i * near.step - at[1], X = e * Math.cos(yaw) + n * Math.sin(yaw), Z = e * Math.sin(yaw) - n * Math.cos(yaw);
+        if (X > X0 - 0.75 && X < X1 + 0.75 && Z > Z0 - 0.75 && Z < Z1 + 0.75 && near.at(i, j) > top) near.h[i * near.w + j] = Math.floor(top * 100);
+      }
+
   // ─── Light and sky ─────────────────────────────────────────────────────────────────────────
   await say("RAISING THE SKY");
   const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -85,6 +118,7 @@
   scene.background = sky;
   scene.environment = sky;
   scene.environmentIntensity = 0.72;
+  const lamplight = kit.envFrom(64, 32, (d) => { const k = 0.82 + 0.14 * d.y + 0.12 * d.x; return [k, k * 0.95, k * 0.87]; }); // even, warm light for rooms
   scene.fog = new THREE.FogExp2(0xb4c8da, 0.000085);
   const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.94, 0.82), 4.5);
   sun.castShadow = true;
@@ -279,13 +313,14 @@
     for (let r = 0; r < 12; r++) for (let k = 0; k < 9; k++) { const x = ((k + (r % 2) / 2) * w) / 8.5 - 30, y = (r * h) / 12; g.fillStyle = [a, b, c][(rnd() * 3) | 0]; g.fillRect(x, y, w / 8.5 - 2, h / 12 - 2); }
   }, { tile: 1.8 });
   const M = (o) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
+  const ROOMS_MATS = window.PINE_GROVE_ROOM_MATERIALS;
   const mats = {
     log: M({ color: 0x4a2a1f, roughness: 0.7 }), clap: M({ map: rows(9, "#7d7a79", "#57545400", "#8b8887") }), white: M({ map: rows(9, "#ecece8", "#b9b9b6", "#f7f7f4") }),
     trim: M({ color: 0xf0efea }), shingle: M({ map: shingle("#6b6968", "#5b5958", "#757270") }), oldRoof: M({ map: shingle("#6b6a5c", "#5a5b4a", "#72705f") }),
     metal: M({ map: kit.drawn(256, 64, (g, w, h) => { g.fillStyle = "#3f7d62"; g.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) { g.fillStyle = "#2c5f49"; g.fillRect(i * 64, 0, 6, h); g.fillStyle = "#5b9a7e"; g.fillRect(i * 64 + 6, 0, 4, h); } }, { tile: 1.6 }), roughness: 0.45, metalness: 0.3 }),
     stain: M({ color: 0x8a4a2a }), greyDeck: M({ color: 0xa3a6a8 }), whiteDeck: M({ color: 0xdfe0dc }), glass: M({ color: 0x1c262b, roughness: 0.08, metalness: 0.1 }),
     lattice: M({ map: kit.drawn(256, 256, (g, w) => { g.fillStyle = "#2b2a26"; g.fillRect(0, 0, w, w); g.strokeStyle = "#e9e9e4"; g.lineWidth = 15; for (let i = -4; i < 9; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64 + 256, 256); g.moveTo(i * 64, 0); g.lineTo(i * 64 - 256, 256); g.stroke(); } }, { tile: 0.5 }) }),
-    red: M({ color: 0xc22a24, side: THREE.DoubleSide }), sand: M({ color: 0xd8cdb8, side: THREE.DoubleSide }), black: M({ color: 0x1d1e20, roughness: 0.5 }), teal: M({ color: 0x2aa6b8 }), brick: M({ color: 0x8a4334 }), grey: M({ color: 0x84888b }), awning: M({ color: 0x14664c }), stone: M({ color: 0x8b8780 }), wood: M({ color: 0x7f776b }), pole: M({ color: 0x6f6252 }), yellow: M({ color: 0xc99a45 })
+    red: M({ color: 0xc22a24, side: THREE.DoubleSide }), sand: M({ color: 0xd8cdb8, side: THREE.DoubleSide }), black: M({ color: 0x1d1e20, roughness: 0.5 }), teal: M({ color: 0x2aa6b8 }), brick: M({ color: 0x8a4334 }), grey: M({ color: 0x84888b }), awning: M({ color: 0x14664c }), stone: M({ color: 0x8b8780 }), wood: M({ color: 0x7f776b }), pole: M({ color: 0x6f6252 }), yellow: M({ color: 0xc99a45 }), panel: M({ color: 0xd3d6d8 }), doorBlue: M({ color: 0xaebccb }), concrete: M({ color: 0x9a968e }), mat: M({ color: 0x2f6fae }), stoneDark: M({ color: 0x77726a }), ...ROOMS_MATS(M, rows, kit)
   };
   const parts = Object.fromEntries(Object.keys(mats).map((k) => [k, []]));
   const root = new THREE.Matrix4(), local = new THREE.Matrix4(), q4 = new THREE.Quaternion(), eul = new THREE.Euler(), one = new V3(1, 1, 1);
@@ -309,8 +344,9 @@
   }
   const box = (mat, w, h, d, x, y, z, rx, ry, rz) => put(mat, new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz);
   const cyl = (mat, r0, r1, h, x, y, z, rx, ry, rz, seg = 10) => put(mat, new THREE.CylinderGeometry(r0, r1, h, seg), x, y, z, rx, ry, rz);
-  const place = (e, n, y, yaw) => root.compose(new V3(e, y, -n), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), yaw), one);
-  const picks = [], solids = [];
+  const frame = { at: [0, 0], yaw: 0, y: 0 };
+  const place = (e, n, y, yaw) => (Object.assign(frame, { at: [e, n], yaw, y }), root).compose(new V3(e, y, -n), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), yaw), one);
+  const picks = [], solids = [], footprints = [], floors = [], rooms = [];
   // Local floor-plan point → [east, north]
   const plot = (at, yaw, x, z) => [at[0] + Math.cos(yaw) * x + Math.sin(yaw) * z, at[1] + Math.sin(yaw) * x - Math.cos(yaw) * z];
   function pickable(at, yaw, L, W, y0, y1, info, solid = true) {
@@ -320,20 +356,78 @@
     m.updateMatrixWorld();
     m.userData = info;
     picks.push(m);
-    if (solid) solids.push({ at, yaw, x: L / 2 + 0.35, z: W / 2 + 0.35 });
+    if (solid) (solid === "open" ? footprints : solids).push({ at, yaw, x: L / 2 + 0.35, z: W / 2 + 0.35 });
   }
-  function gable(L, W, wallH, rise, siding, roof, over = 0.45, x = 0, z = 0) {
+  function gable(L, W, wallH, rise, siding, roof, over = 0.45, x = 0, z = 0) { // siding null leaves the ends to panel()
     const run = W / 2 + over, slope = Math.hypot(run, (rise * run) / (W / 2)), a = Math.atan2(rise, W / 2);
     for (const s of [-1, 1]) {
       box(roof, L + over * 2, 0.1, slope, x, wallH + rise - (rise * run) / W + 0.09, z + (s * run) / 2, s * a);
       box("trim", 0.06, 0.2, slope, x + L / 2 + over, wallH + rise - (rise * run) / W + 0.02, z + (s * run) / 2, s * a);
       box("trim", 0.06, 0.2, slope, x - L / 2 - over, wallH + rise - (rise * run) / W + 0.02, z + (s * run) / 2, s * a);
+      if (!siding) continue;
       const tri = new THREE.BufferGeometry(), X = x + (s * L) / 2, p = [[X, wallH, z - (s * -W) / 2], [X, wallH, z + (s * -W) / 2], [X, wallH + rise, z]];
       tri.setAttribute("position", new THREE.Float32BufferAttribute(p.flat(), 3));
       tri.computeVertexNormals();
       put(siding === "log" ? "log" : siding, tri);
     }
   }
+  // ── Hollow buildings ──
+  // Anything you can bump into, as a line on the current floor plan
+  function barrier(x0, z0, x1, z1, y0, y1, half) { solids.push({ at: plot(frame.at, frame.yaw, (x0 + x1) / 2, (z0 + z1) / 2), yaw: frame.yaw - Math.atan2(z1 - z0, x1 - x0), x: Math.hypot(x1 - x0, z1 - z0) / 2, z: half, y0: frame.y + y0, y1: frame.y + y1 }); }
+  // Something to stand on: flat, or sloping from y at the x0/z0 edge to yb at the far edge
+  function stand(x0, x1, z0, z1, y = 0, yb = y, along = "x") { floors.push({ at: frame.at, c: Math.cos(frame.yaw), s: Math.sin(frame.yaw), x0, x1, z0, z1, y: frame.y + y, yb: frame.y + yb, along }); }
+  const within = (f, e, n) => { const a = e - f.at[0], b = n - f.at[1], X = a * f.c + b * f.s, Z = a * f.s - b * f.c; return X >= f.x0 && X <= f.x1 && Z >= f.z0 && Z <= f.z1 ? [X, Z] : null; };
+  function surface(e, n, feet) {
+    const g = groundY(e, n); let best = g <= feet + 0.6 ? g : -1e9;
+    for (const f of floors) { const p = within(f, e, n); if (!p) continue; const t = f.along === "x" ? (p[0] - f.x0) / (f.x1 - f.x0) : (p[1] - f.z0) / (f.z1 - f.z0), y = lerp(f.y, f.yb, t); if (y <= feet + 0.6 && y > best) best = y; }
+    return best < -1e8 ? g : best;
+  }
+  const deckbox = (mat, x0, x1, z0, z1, y = 0) => { box(mat, x1 - x0, 0.05, z1 - z0, (x0 + x1) / 2, y - 0.025, (z0 + z1) / 2); stand(x0, x1, z0, z1, y); };
+  function room(name, x0, x1, z0, z1, y = 0) { rooms.push({ at: frame.at, c: Math.cos(frame.yaw), s: Math.sin(frame.yaw), x0, x1, z0, z1, y: frame.y + y, name }); }
+  const ring = (mat, w, h, t, d, z, sill = true) => { for (const s of [-1, 1]) box(mat, t, h + (sill ? 2 * t : t), d, s * (w / 2 + t / 2), sill ? 0 : t / 2, z); box(mat, w, t, d, 0, h / 2 + t / 2, z); if (sill) box(mat, w, t, d, 0, -h / 2 - t / 2, z); };
+  /* One wall from (x0, z0) to (x1, z1); its outside is to the left of that direction, seen from above with z down.
+     holes: { p: x or z position of the centre, w, y0, y1, kind: "win" | "door" | "gap", shut, leaf } */
+  function panel(x0, z0, x1, z1, { h = 2.35, top, y0 = 0, t = 0.16, out, inn = out, holes = [], casing = "trim", solid = true }) {
+    const len = Math.hypot(x1 - x0, z1 - z0), a = -Math.atan2(z1 - z0, x1 - x0), alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), from = alongX ? x0 : z0, sg = Math.sign(alongX ? x1 - x0 : z1 - z0);
+    const H = holes.map((q) => ({ ...q, u: (q.p - from) * sg })).sort((m, n) => m.u - n.u), doors = H.filter((q) => q.y0 <= y0 + 0.02);
+    const shape = new THREE.Shape(); shape.moveTo(0, y0);
+    for (const d of doors) { shape.lineTo(d.u - d.w / 2, y0); shape.lineTo(d.u - d.w / 2, d.y1); shape.lineTo(d.u + d.w / 2, d.y1); shape.lineTo(d.u + d.w / 2, y0); }
+    shape.lineTo(len, y0);
+    if (top) for (let i = 48; i >= 0; i--) shape.lineTo((len * i) / 48, top(from + (sg * len * i) / 48)); else { shape.lineTo(len, h); shape.lineTo(0, h); }
+    for (const q of H) if (!doors.includes(q)) { const p = new THREE.Path(), l = q.u - q.w / 2, k = q.u + q.w / 2; p.moveTo(l, q.y0); p.lineTo(l, q.y1); p.lineTo(k, q.y1); p.lineTo(k, q.y0); p.closePath(); shape.holes.push(p); }
+    const face = new THREE.ShapeGeometry(shape).toNonIndexed(), back = face.clone(), P = back.attributes.position, A = new V3(), B = new V3();
+    for (let i = 0; i < P.count; i += 3) { A.fromBufferAttribute(P, i + 1); B.fromBufferAttribute(P, i + 2); P.setXYZ(i + 1, B.x, B.y, B.z); P.setXYZ(i + 2, A.x, A.y, A.z); }
+    back.computeVertexNormals();
+    const keep = root.clone(); root.multiply(new THREE.Matrix4().makeRotationY(a).setPosition(x0, 0, z0));
+    if (out) put(out, face); if (inn) put(inn, back, 0, 0, -t);
+    const inside = root.clone();
+    for (const q of H) {
+      root.copy(inside).multiply(local.makeTranslation(q.u, (q.y0 + q.y1) / 2, 0));
+      const w = q.w, hh = q.y1 - q.y0, sill = !doors.includes(q), ct = q.casing || casing;
+      ring(ct, w - 0.03, hh - 0.03, 0.03, t, -t / 2, sill);
+      ring(q.kind === "win" || t > 0.12 ? q.outer || "trim" : ct, w, hh, 0.09, 0.05, 0.025, sill); ring(ct, w, hh, 0.09, 0.04, -t - 0.02, sill);
+      if (q.kind === "win") {
+        box("trim", 0.035, hh, 0.03, 0, 0, -0.05); for (const k of [-0.25, 0, 0.25]) box("trim", w, k ? 0.022 : 0.045, 0.03, 0, k * hh, -0.05);
+        put("pane", new THREE.PlaneGeometry(w, hh), 0, 0, -0.03);
+        if (q.shut) for (const s of [-1, 1]) box("trim", 0.3, hh + 0.12, 0.05, s * (w / 2 + 0.25), 0, 0.03);
+      } else if (q.leaf) { const s = q.hinge || -1; box(q.leaf, 0.045, hh - 0.04, w - 0.06, s * (w / 2 - 0.03), 0, -t - w / 2); if (q.glazed) box("glass", 0.055, hh * 0.45, w * 0.6, s * (w / 2 - 0.03), hh * 0.2, -t - w / 2); }
+    }
+    root.copy(keep);
+    if (!solid) return;
+    const nx = Math.sin(a) * (-t / 2), nz = Math.cos(a) * (-t / 2), dx = (x1 - x0) / len, dz = (z1 - z0) / len, hi = top ? Math.max(...[0, 0.25, 0.5, 0.75, 1].map((k) => top(from + sg * len * k))) : h;
+    let u = 0; for (const d of [...doors, { u: len, w: 0 }]) { const v = d.u - d.w / 2; if (v - u > 0.02) barrier(x0 + dx * u + nx, z0 + dz * u + nz, x0 + dx * v + nx, z0 + dz * v + nz, y0 < 1 ? -9 : y0, hi, t / 2 + 0.1); u = d.u + d.w / 2; }
+  }
+  const WIN = (p, w = 0.85, h = 1.05, y = 1.4, o = {}) => ({ p, w, y0: y - h / 2, y1: y + h / 2, kind: "win", ...o });
+  const DOOR = (p, w = 0.9, o = {}) => ({ p, w, y0: 0, y1: 2.05, kind: "door", ...o });
+  // Pitched slab following ridge - k·|z|, between two z on the same side
+  function slope(mat, x0, x1, za, zb, ridge, k, off = 0.09, thick = 0.1) { const s = Math.sign(za + zb), m = (za + zb) / 2; box(mat, x1 - x0, thick, Math.abs(zb - za) * Math.hypot(1, k), (x0 + x1) / 2, ridge - k * Math.abs(m) + off, m, s * Math.atan(k)); }
+  // Steps down to the ground from a floor edge, heading along +z (dir 1) or -z
+  function stepsDown(mat, x, w, z, dir, y = 0) {
+    let run = 1, g = -1; for (let i = 0; i < 4; i++) { g = groundY(...plot(frame.at, frame.yaw, x, z + dir * run)) - frame.y; run = Math.max(1, Math.round((y - g) / 0.19)) * 0.27; }
+    const n = Math.round(run / 0.27); for (let i = 1; i <= n; i++) { const h = lerp(y, g, i / n); box(mat, w, Math.max(0.06, h - g), 0.28, x, (h + g) / 2, z + dir * (i - 0.5) * 0.27); }
+    dir > 0 ? stand(x - w / 2, x + w / 2, z, z + run, y, g, "z") : stand(x - w / 2, x + w / 2, z - run, z, g, y, "z");
+  }
+
   // Wall item on a face: side "x+", "x-", "z+", "z-"; u runs along the wall.
   function onWall(L, W, side, u, y, fn) {
     const keep = root.clone(), t = { "x+": [L / 2, u, Math.PI / 2], "x-": [-L / 2, u, -Math.PI / 2], "z+": [u, W / 2, 0], "z-": [u, -W / 2, Math.PI] }[side];
@@ -353,6 +447,7 @@
     const l = Math.hypot(x1 - x0, z1 - z0), a = -Math.atan2(z1 - z0, x1 - x0), p = Math.atan2(y1 - y0, l), n = Math.max(1, Math.round(l / 0.15));
     for (const h of [0.95, 0.12]) box(mat, Math.hypot(l, y1 - y0), 0.06, h > 0.5 ? 0.12 : 0.05, (x0 + x1) / 2, (y0 + y1) / 2 + h, (z0 + z1) / 2, 0, a, p);
     for (let i = 0; i <= n; i++) { const t = i / n, post = i === 0 || i === n; box(mat, post ? 0.1 : 0.04, post ? 1.05 : 0.82, post ? 0.1 : 0.04, lerp(x0, x1, t), lerp(y0, y1, t) + (post ? 0.52 : 0.53), lerp(z0, z1, t), 0, a); }
+    barrier(x0, z0, x1, z1, -9, Math.max(y0, y1) + 0.95, 0.16);
   }
   function umbrella(mat, x, y, z) {
     cyl("greyDeck", 0.025, 0.025, 2.5, x, y + 1.25, z);
@@ -363,46 +458,48 @@
   const grill = (x, y, z) => { box("black", 0.7, 0.35, 0.45, x, y + 0.95, z); box("black", 0.6, 0.75, 0.4, x, y + 0.4, z); };
 
   /* One cottage. The ridge runs along local x; the deck is on the gable end ("x+") or the long side ("z+"). */
+  const ROOMS = window.PINE_GROVE_ROOMS({ THREE, V3, box, cyl, put, root, local, plot, frame, solids, footprints, panel, WIN, DOOR, deckbox, stand, room, slope, stepsDown, barrier, rail, lerp, kit, groundY, onWall, COTTAGES, HOUSE, WING });
   function cottage(c) {
     const { at, L, W, turn = 0, raise = 0.9, wall = 2.35, rise = 1.35, siding = "clap", front = siding, roof = "shingle", deck, windows = [] } = c;
-    const yaw = YAW + turn, floor = groundY(...at) + raise;
+    const yaw = YAW + turn, floor = c.floor, fin = ROOMS.finish[c.no];
     let low = 1e9;
     for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) low = Math.min(low, groundY(...plot(at, yaw, (x * L) / 2, (z * W) / 2)));
     const down = floor - low + 0.4;
     place(at[0], at[1], floor, yaw);
+    const gx = deck?.side !== "z+", V = (z) => wall + rise * (1 - Math.abs(z) / (W / 2)) - 0.03, H = { "x+": [], "x-": [], "z+": [], "z-": [] };
+    const doorAt = c.doorAt || (gx ? ["x+", 0] : ["z+", c.door || 0]), shut = siding === "clap" || front === "clap", face = { casing: fin.casing, outer: "trim" };
+    H[doorAt[0]].push(DOOR(doorAt[1], 0.9, { leaf: "trim", glazed: true, hinge: c.hinge, ...face }));
+    if (c.doorAt) for (const s of [-1, 1]) H["x+"].push(WIN(s * 1.25, 1.45, 1.1, 1.45, { shut, ...face }));
+    else if (gx) for (const s of [-1, 1]) H["x+"].push(WIN(s * W * 0.32, W * 0.17, 1.05, 1.35, { shut: front === "clap" && W < 5.6, ...face }));
+    else for (const u of c.wins || [-L * 0.31, L * 0.31]) H["z+"].push(WIN(u, 0.95, 1.1, 1.35, { shut, ...face }));
+    for (const [side, u, w, h] of windows) H[side].push(WIN(u, w, h, 1.4, { shut: shut && siding !== "log" && !w, ...face }));
+    const skin = (side) => (side === "x+" ? front : siding), a = L / 2, b = W / 2;
+    const ends = { "x+": [a, b, a, -b], "x-": [-a, -b, -a, b], "z+": [-a, b, a, b], "z-": [a, -b, -a, -b] };
+    for (const side of Object.keys(H)) panel(...ends[side], { h: wall, top: side[0] === "x" ? V : null, out: skin(side), inn: (fin.sides || {})[side] || fin.wall, holes: H[side], casing: fin.casing });
     if (siding === "log") {
-      const n = 12, r = wall / n / 2;
-      box("log", L - 0.2, wall, W - 0.2, 0, wall / 2, 0);
+      const n = 12, q = wall / n / 2, spans = (lo, hi, y, list) => { const s = []; let p = lo; for (const k of [...list].sort((m, l) => m.p - l.p)) if (y > k.y0 - 0.1 && y < k.y1 + 0.1) { s.push([p, k.p - k.w / 2 - 0.08]); p = k.p + k.w / 2 + 0.08; } s.push([p, hi]); return s.filter((k) => k[1] - k[0] > 0.05); };
       for (let i = 0; i < n; i++) {
-        const y = r + i * r * 2;
+        const y = q + i * q * 2;
         for (const s of [-1, 1]) {
-          cyl("log", r * 1.12, r * 1.12, L + 0.35, 0, y, (s * (W - 0.15)) / 2, 0, 0, Math.PI / 2, 8);
-          if (front !== "clap" || s < 0) cyl("log", r * 1.12, r * 1.12, W + 0.35, (s * (L - 0.15)) / 2, y + r, 0, Math.PI / 2, 0, 0, 8);
+          for (const [l, k] of spans(-a - 0.17, a + 0.17, y, H[s > 0 ? "z+" : "z-"])) cyl("log", q * 1.12, q * 1.12, k - l, (l + k) / 2, y, s * (b - 0.03), 0, 0, Math.PI / 2, 8);
+          if (front !== "clap" || s < 0) for (const [l, k] of spans(-b - 0.17, b + 0.17, y + q, H[s > 0 ? "x+" : "x-"])) cyl("log", q * 1.12, q * 1.12, k - l, s * (a - 0.03), y + q, (l + k) / 2, Math.PI / 2, 0, 0, 8);
         }
       }
-      for (let i = 0; i < 6; i++) for (const s of [-1, 1]) if (front !== "clap" || s < 0) cyl("log", r * 1.1, r * 1.1, W * (1 - (i + 0.6) / 7), s * (L / 2 - 0.05), wall + r + i * r * 2, 0, Math.PI / 2, 0, 0, 8);
-      if (front === "clap") { box("clap", 0.12, wall, W + 0.2, L / 2, wall / 2, 0); for (const s of [-1, 1]) box("trim", 0.16, wall, 0.14, L / 2 + 0.02, wall / 2, s * (W / 2 + 0.06)); }
-    } else {
-      box(siding, L, wall, W, 0, wall / 2, 0);
-      for (const x of [-1, 1]) for (const z of [-1, 1]) box("trim", 0.14, wall, 0.14, (x * L) / 2, wall / 2, (z * W) / 2);
-    }
-    box(raise > 1.4 ? "white" : "lattice", L - 0.15, down, W - 0.15, 0, -down / 2, 0);
-    gable(L, W, wall, rise, front === "clap" ? "clap" : siding, roof);
-    const gx = deck?.side !== "z+";
-    // openings
-    if (gx) {
-      onWall(L, W, "x+", 0, 1.05, door());
-      for (const s of [-1, 1]) onWall(L, W, "x+", s * W * 0.32, 1.35, win(W * 0.17, 1.05, front === "clap" && W < 5.6));
-      onWall(L, W, "x+", 0, wall + rise * 0.55, () => siding !== "log" && box("trim", 0.45, 0.45, 0.05, 0, 0, 0.03));
-    } else {
-      onWall(L, W, "z+", c.door || 0, 1.05, door());
-      for (const u of c.wins || [-L * 0.31, L * 0.31]) onWall(L, W, "z+", u, 1.35, win(0.95, 1.1, true));
-    }
-    for (const [side, u] of windows) onWall(L, W, side, u, 1.4, win(0.85, 1.05, siding === "clap"));
+      for (let i = 0; i < 6; i++) for (const s of [-1, 1]) if (front !== "clap" || s < 0) cyl("log", q * 1.1, q * 1.1, W * (1 - (i + 0.6) / 7), s * (a - 0.02), wall + q + i * q * 2, 0, Math.PI / 2, 0, 0, 8);
+    } else for (const X of [-1, 1]) for (const Z of [-1, 1]) box("trim", 0.14, wall, 0.14, X * a, wall / 2, Z * b);
+    if (front === "clap" && siding === "log") for (const s of [-1, 1]) box("trim", 0.16, wall, 0.14, a + 0.02, wall / 2, s * (b + 0.06));
+    if (siding === "clap") onWall(L, W, "x+", 0, wall + rise * 0.55, () => box("trim", 0.45, 0.45, 0.05, 0, 0, 0.03));
+    box(raise > 1.4 ? "white" : "lattice", L - 0.15, down, W - 0.15, 0, -down / 2 - 0.06, 0);
+    gable(L, W, wall, rise, null, roof);
+    if (fin.vault) { for (const s of [-1, 1]) slope(fin.vault, -a + 0.1, a - 0.1, s * 0.001, s * (b - 0.1), wall + rise, rise / b, -0.04, 0.03); if (fin.rafters) for (let X = -a + 0.5; X < a; X += 0.85) for (const s of [-1, 1]) slope(fin.rafters, X - 0.04, X + 0.04, s * 0.001, s * (b - 0.15), wall + rise, rise / b, -0.11, 0.12); if (fin.rafters) for (let X = -a + 0.5; X < a; X += 1.7) box(fin.rafters, 0.08, 0.14, W - 0.4, X, wall + 0.12, 0); }
+    else box("ceil", L - 0.2, 0.04, W - 0.2, 0, wall - 0.03, 0);
+    ROOMS.cottage[c.no]?.({ V, L, W });
+    root.compose(new V3(at[0], floor, -at[1]), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), yaw), one);
     // deck
     if (deck) {
-      const { depth, width, mat = "greyDeck", stairs = "end", shade = "red", shift = 0, exit = 0 } = deck, y = -0.08;
-      const X0 = gx ? L / 2 : shift - width / 2, X1 = gx ? L / 2 + depth : shift + width / 2, Z0 = gx ? -width / 2 : W / 2, Z1 = gx ? width / 2 : W / 2 + depth;
+      const { depth, width, mat = "greyDeck", stairs = "end", shade = "red", shift = 0, exit = 0, off = 0 } = deck, y = -0.08;
+      const X0 = gx ? L / 2 : shift - width / 2, X1 = gx ? L / 2 + depth : shift + width / 2, Z0 = gx ? off - width / 2 : W / 2, Z1 = gx ? off + width / 2 : W / 2 + depth;
+      stand(X0 - 0.2, X1, Z0 - (gx ? 0 : 0.2), Z1, y);
       const under = floor - Math.min(...[[X0, Z0], [X1, Z0], [X0, Z1], [X1, Z1]].map(([x, z]) => groundY(...plot(at, yaw, x, z)))) + 0.2;
       const n = Math.round((Z1 - Z0) / 0.15);
       for (let i = 0; i < n; i++) box(mat, X1 - X0, 0.05, 0.135, (X0 + X1) / 2, y, Z0 + (i + 0.5) * 0.15);
@@ -415,9 +512,19 @@
           gx ? box(mat, w, 0.05, 0.3, X1 - w / 2, h, (dir > 0 ? Z1 : Z0) + dir * o) : box(mat, w, 0.05, 0.3, 0, h, Z1 + o);
         }
         const run = steps * 0.27;
+        if (!gx) stand(-w / 2, w / 2, Z1, Z1 + run, y, g, "z"); else if (dir > 0) stand(X1 - w, X1, Z1, Z1 + run, y, g, "z"); else stand(X1 - w, X1, Z0 - run, Z0, g, y, "z");
         for (const k of [0, w]) gx ? rail(mat, X1 - k, dir > 0 ? Z1 : Z0, X1 - k, (dir > 0 ? Z1 : Z0) + dir * run, y, g) : rail(mat, -w / 2 + k, Z1, -w / 2 + k, Z1 + run, y, g);
       };
-      if (gx) {
+      if (deck.landing !== undefined) {
+        // the deck wraps to the side door, then a ramp runs back along the wall
+        const x0 = deck.landing, z0 = W / 2, zr = z0 + 1.15; let run = 3, g = -1;
+        for (let k = 0; k < 5; k++) { g = groundY(...plot(at, yaw, x0 - run, (z0 + zr) / 2)) - floor; run = clamp((y - g) / 0.22, 1.2, 6.5); }
+        box(mat, L / 2 - x0, 0.05, Z1 - z0, (L / 2 + x0) / 2, y, (Z1 + z0) / 2); stand(x0, L / 2 + 0.1, z0 - 0.2, Z1, y);
+        box(deck.skirt, L / 2 - x0, under, Z1 - z0 - 0.1, (L / 2 + x0) / 2, y - under / 2 - 0.05, (Z1 + z0) / 2);
+        box(mat, Math.hypot(run, y - g), 0.06, zr - z0, x0 - run / 2, (y + g) / 2, (z0 + zr) / 2, 0, 0, Math.atan2(y - g, run)); stand(x0 - run, x0, z0, zr, g, y);
+        rail(mat, X0, Z0, X1, Z0, y); rail(mat, X1, Z0, X1, Z1, y); rail(mat, X1, Z1, x0, Z1, y); rail(mat, x0, zr, x0 - run, zr, y, g); if (Z1 - zr > 0.2) rail(mat, x0, zr, x0, Z1, y);
+        umbrella(shade, X0 + depth * 0.55, y, -width * 0.2); grill(X0 + 0.8, y, Z1 - 1.6);
+      } else if (gx) {
         rail(mat, X1, Z0, X1, Z1, y);
         const s = stairs === "z-" ? -1 : 1;
         rail(mat, X0, s > 0 ? Z0 : Z1, X1, s > 0 ? Z0 : Z1, y);
@@ -431,6 +538,7 @@
         let run = 1, drop = -1;
         for (let k = 0; k < 4; k++) { drop = groundY(...plot(at, yaw, X + exit * run, (za + zb) / 2)) - floor; run = Math.max(1, Math.round((y - drop) / 0.19)) * 0.27; }
         const count = Math.round(run / 0.27);
+        exit > 0 ? stand(X, X + run, za, zb, y, drop) : stand(X - run, X, za, zb, drop, y);
         for (let i = 1; i <= count; i++) box(mat, 0.3, 0.05, w, X + exit * i * 0.27, lerp(y, drop, i / count), (za + zb) / 2);
         for (const z of [za, zb]) rail(mat, X, z, X + exit * run, z, y, drop);
         rail(mat, X0 + X1 - X, Z0, X0 + X1 - X, Z1, y); rail(mat, X0, Z1, X1, Z1, y);
@@ -444,29 +552,18 @@
         grill(X1 - 0.6, y, Z0 + 0.6);
       }
       const mx = (X0 + X1) / 2, mz = (Z0 + Z1) / 2;
-      solids.push({ at: plot(at, yaw, mx, mz), yaw, x: (X1 - X0) / 2 + 0.2, z: (Z1 - Z0) / 2 + 0.2 });
+      footprints.push({ at: plot(at, yaw, mx, mz), yaw, x: (X1 - X0) / 2 + 1, z: (Z1 - Z0) / 2 + 1 });
     }
-    pickable(at, yaw, L, W, low, floor + wall + rise, { name: `Cottage ${c.no} · ${c.name}`, mat: c.type, desc: c.desc });
+    pickable(at, yaw, L, W, low, floor + wall + rise, { name: `Cottage ${c.no} · ${c.name}`, mat: c.type, desc: c.desc + (fin.assumed ? " Interior assumed from Cottage 5." : " Walk in through the door.") }, "open");
     markers.push({ no: c.no, p: new V3(at[0], floor + wall + rise + 1.3, -at[1]) });
   }
   const markers = [];
-  const deckLog = { depth: 2.4, width: 5.2, mat: "stain", stairs: "z-" };
-  const COTTAGES = [
-    { no: 3, name: "Beech Hill", type: "STUDIO · LOG CABIN", at: [-78.6, -36.2], L: 6, W: 5, siding: "log", roof: "oldRoof", deck: deckLog, windows: [["z-", 0]], desc: "Position matched to aerial photos." },
-    { no: 4, name: "Lily Pond", type: "STUDIO · LOG CABIN", at: [-76.2, -28.4], L: 6, W: 5, siding: "log", roof: "oldRoof", deck: deckLog, windows: [["z-", 0]], desc: "Position matched to aerial photos." },
-    { no: 5, name: "Fernalds Neck", type: "STUDIO · LOG CABIN", at: [-73.6, -20], L: 6.2, W: 5.2, siding: "log", roof: "oldRoof", deck: deckLog, windows: [["z-", 0]], desc: "Position matched to aerial photos." },
-    { no: 6, name: "Murray Hill", type: "STUDIO · LOG, GREY FRONT", at: [-67.8, -10.2], L: 6.2, W: 4.8, siding: "log", front: "clap", roof: "oldRoof", deck: { depth: 2, width: 4.8, stairs: "z-" }, windows: [["z+", 0]], desc: "Position matched to aerial photos." },
-    { no: 7, name: "Moose Point", type: "1 BEDROOM", at: [-62.8, 3.3], L: 9.6, W: 5.6, raise: 1.1, deck: { depth: 3, width: 6, skirt: "white", stairs: "z+" }, windows: [["z+", -2], ["z-", 0]], desc: "The highest deck, facing the bay." },
-    { no: 8, name: "Bald Rock Mountain", type: "2 BEDROOM", at: [-50.7, 18.5], L: 6.6, W: 6.4, raise: 0.5, door: 1.6, wins: [-1.9, -0.2], deck: { side: "z+", depth: 3, width: 5, shift: 1.1, exit: 1 }, windows: [["x+", -1.3], ["x+", 1.3], ["z-", 0]], desc: "Position matched to aerial photos." },
-    { no: 9, name: "Mount Megunticook", type: "2 BEDROOM", at: [-43.5, 26.9], L: 8.6, W: 5, turn: Math.PI / 2, door: 1.1, wins: [-2.7, -0.6, 3.2], deck: { side: "z+", depth: 2.3, width: 4.6, shift: -0.3, exit: -1, inner: true }, windows: [["x+", 0], ["x-", 0]], desc: "Position estimated from ground photos and the slope: trees hide it from the air." },
-    { no: 10, name: "Tanglewood", type: "1 BEDROOM", at: [-58.2, -47.3], L: 8, W: 4.6, turn: Math.PI, raise: 0.7, deck: { side: "z+", depth: 2.2, width: 7.4, mat: "greyDeck", shade: "sand" }, windows: [["x-", 0]], desc: "Beside the parking lot." },
-    { no: 11, name: "Maiden Cliff", type: "STUDIO", at: [-23.6, 35.4], L: 6, W: 6, turn: Math.PI, raise: 0.25, rise: 1.5, windows: [["z+", 0]], desc: "Ground-level patio, nearest the owner's yard." }
-  ];
   COTTAGES.forEach(cottage);
   { // Cottage 11's patio
-    const c = COTTAGES[8], f = groundY(...c.at) + 0.25;
+    const c = COTTAGES[8], f = c.floor;
     place(c.at[0], c.at[1], f, YAW + Math.PI);
     box("stone", 2.6, 0.4, 6, 4.3, -0.22, 0);
+    stand(2.9, 5.6, -3, 3, -0.02);
     umbrella("red", 4.3, 0, -1.4);
     grill(3.7, 0, 2);
     for (const s of [-1, 1]) box("wood", 1.6, 1.9, 0.08, 3.9, 0.9, s * 3);
@@ -474,37 +571,63 @@
 
   // Owner's house, from its mapped footprint
   {
-    const at = [-25.9, -4.7], f = groundY(...at) + 0.55, yaw = YAW + Math.PI / 2; // ridge parallel to Route 1; local +z is seaward
+    const at = HOUSE.at, f = HOUSE.y, yaw = HOUSE.yaw; // ridge parallel to Route 1; local +z is seaward
     place(at[0], at[1], f, yaw);
     const L = 10.6, W = 7.4, wall = 2.7, rise = 3.3;
-    box("white", L, wall + 1.6, W, 0, (wall - 1.6) / 2, 0);
-    gable(L, W, wall, rise, "white", "shingle", 0.35);
+    ROOMS.house();
+    root.compose(new V3(at[0], f, -at[1]), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), yaw), one);
     for (const s of [-1, 0]) box("metal", L + 0.66, 0.05, 2.35, 0, wall + rise * (s ? 0.28 : 0.78) + 0.28, s ? -2.85 : -0.98, -Math.atan2(rise, W / 2));
-    // long dormer facing the sea
-    box("white", 7.6, 1.5, 2.6, 0.2, wall + 1.55, 1.55);
-    box("shingle", 8.2, 0.12, 3.6, 0.2, wall + 2.55, 1.7, 0.2);
-    for (const u of [-2.4, -1.4, 1.8, 2.8]) { root.multiply(local.makeTranslation(0.2 + u, wall + 1.6, 2.86)); win(0.75, 1.05)(); root.multiply(local.makeTranslation(-0.2 - u, -wall - 1.6, -2.86)); }
-    for (const u of [-0.9, 0.9]) { onWall(L, W, "x-", u, wall + 1.2, win(0.8, 1.3)); onWall(L, W, "x+", u, wall + 1.2, win(0.8, 1.3)); }
-    // sun porch with a hipped roof
-    box("white", 7.2, 3.9, 2.8, 0.6, 0.55, W / 2 + 1.4);
-    put("shingle", new THREE.CylinderGeometry(0.5, 0.74, 1.05, 4, 1).rotateY(Math.PI / 4).scale(7.6, 1, 3.2), 0.6, 2.98, W / 2 + 1.35);
-    for (let i = 0; i < 6; i++) { root.multiply(local.makeTranslation(-2.3 + i * 1.16, 1.45, W / 2 + 2.8)); win(0.85, 1.35)(); root.multiply(local.makeTranslation(2.3 - i * 1.16, -1.45, -W / 2 - 2.8)); }
+    onWall(L, W, "x-", 1.9, 1.35, () => { box("shingle", 2.2, 0.08, 0.5, 0, 0.85, 0.2, 0.4); });
+    put("shingle", new THREE.CylinderGeometry(0.5, 0.74, 1.05, 4, 1).rotateY(Math.PI / 4).scale(7.6, 1, 3.2), 0.6, 3.02, W / 2 + 1.62);
     box("brick", 0.6, 1.8, 0.6, 1.4, wall + rise + 0.5, 0);
     const y = groundY(...at);
-    pickable(at, yaw, L, W, y, f + wall + rise, { name: "Owner's house", mat: "2 BEDROOMS UP · 1 BATH DOWN", desc: "Footprint is mapped; roof and window details come from photos." });
-    solids.push({ at: plot(at, yaw, 0.6, W / 2 + 1.4), yaw, x: 3.9, z: 1.7 });
+    pickable(at, yaw, L, W, y, f + wall + rise, { name: "Owner's house", mat: "2 BEDROOMS UP · 1 BATH DOWN", desc: "Walk in through the office or the sun porch. The staircase is assumed; the rest follows the photos." }, "open");
+    footprints.push({ at: plot(at, yaw, 0.6, W / 2 + 1.4), yaw, x: 3.9, z: 1.7 });
 
     // office, laundry and garage wing
-    const wa = [-36.7, -5.2], wf = groundY(...wa) + 0.15;
+    const wa = WING.at, wf = WING.y + 0.15, front = (u, y, fn) => onWall(14, 8, "z+", u, y, fn), lot = (X) => WING.apron(X) - 0.15;
     place(wa[0], wa[1], wf, YAW);
-    box("white", 14, 3.6, 8, 0, 1, 0);
-    gable(14, 8, 2.8, 1.25, "white", "metal", 0.35);
-    onWall(14, 8, "z+", -5, 1.15, () => { box("trim", 2.9, 2.35, 0.1, 0, 0, 0.02); for (let i = 0; i < 4; i++) box("white", 2.6, 0.5, 0.05, 0, -0.85 + i * 0.55, 0.08); });
-    onWall(14, 8, "z+", -1.4, 1.5, win(0.6, 0.7));
-    onWall(14, 8, "z+", 1.6, 1.5, win(1.3, 1.1));
-    onWall(14, 8, "z+", 4.2, 1.05, () => { door()(); put("awning", new THREE.CylinderGeometry(0.75, 0.75, 1.7, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), 0, 1.15, 0.1); label("OFFICE", 1.2, 0.26, 0, 1.45, 0.87, "#14664c", "#ffffff"); });
-    box("yellow", 1.9, 0.09, 0.45, -1.6, 0.45, 5); box("yellow", 0.1, 0.4, 0.4, -2.3, 0.2, 5); box("yellow", 0.1, 0.4, 0.4, -0.9, 0.2, 5);
-    pickable(wa, YAW, 14, 8, wf - 0.5, wf + 4, { name: "Office, laundry and garage", mat: "ATTACHED WING", desc: "Guests check in under the green awning." });
+    ROOMS.wing();
+    root.compose(new V3(wa[0], wf, -wa[1]), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), YAW), one);
+    for (const s of [-1, 1]) box("trim", 0.16, 3.6, 0.16, s * 7, 1, 4);
+    // garage door, level with the pavement
+    front(-4.7, lot(-5), () => {
+      box("panel", 2.3, 2.3, 0.04, 0, 1.15, 0.02);
+      for (let i = 1; i < 4; i++) box("grey", 2.3, 0.015, 0.02, 0, i * 0.575, 0.04);
+      for (const s of [-1, 1]) box("trim", 0.16, 2.42, 0.14, s * 1.23, 1.21, 0.05);
+      box("trim", 2.62, 0.16, 0.14, 0, 2.38, 0.05);
+      box("black", 0.12, 0.2, 0.12, 1.5, 1.75, 0.08);
+    });
+    // second bay, boarded over with vertical panelling
+    front(-1.35, 0.05, () => {
+      box("trim", 3.4, 2.4, 0.06, 0, 1.2, 0.02);
+      for (let i = 0; i <= 14; i++) box("trim", 0.035, 2.4, 0.03, -1.7 + (i * 3.4) / 14, 1.2, 0.06);
+      box("trim", 0.95, 0.85, 0.08, -0.1, 1.72, 0.06);
+      box("glass", 0.75, 0.65, 0.05, -0.1, 1.72, 0.09);
+    });
+    // office door, awning, stoop
+    front(5.35, 1.05, () => {
+      box("black", 0.28, 0.32, 0.14, -0.95, 0.1, 0.1);
+      put("awning", new THREE.CylinderGeometry(0.8, 0.8, 2.5, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.68, 1), -0.45, 1.05, 0.02);
+      box("awning", 2.5, 0.26, 0.03, -0.45, 0.93, 0.81);
+      for (const s of [-1, 1]) box("awning", 0.03, 0.26, 0.8, -0.45 + s * 1.25, 0.93, 0.41);
+      label("OFFICE", 1.1, 0.24, -0.45, 0.93, 0.83, "#14664c", "#ffffff");
+      cyl("black", 0.02, 0.02, 0.9, 1.05, 1.02, 0.45, Math.PI / 2);
+      box("black", 0.04, 0.42, 0.6, 1.05, 0.76, 0.5);
+    });
+    box("concrete", 3, 0.5, 1.25, 4.9, -0.29, 4.6); stand(3.4, 6.4, 3.8, 5.25, -0.04);
+    box("mat", 1.3, 0.03, 0.7, 5.3, -0.03, 4.55);
+    // end wall: double window and the heat pump on its stand
+    onWall(14, 8, "x+", 2.3, 0, () => { box("trim", 0.95, 0.75, 0.38, 0, 0.42, 0.42); cyl("grey", 0.28, 0.28, 0.03, -0.1, 0.42, 0.62, Math.PI / 2, 0, 0, 20); for (const s of [-0.4, 0.4]) box("trim", 0.07, 0.75, 0.4, s, -0.3, 0.42); });
+    // plank bench and the round table
+    { const y = lot(-3.2); box("yellow", 2.5, 0.12, 0.55, -3.2, y + 0.46, 5.1); for (const s of [-0.85, 0.85]) box("yellow", 0.3, 0.4, 0.42, -3.2 + s, y + 0.2, 5.1); }
+    { const y = lot(0.7); cyl("awning", 0.6, 0.6, 0.04, 0.7, y + 0.72, 5.4, 0, 0, 0, 22); cyl("awning", 0.04, 0.25, 0.7, 0.7, y + 0.35, 5.4); for (const s of [-1, 1]) { box("awning", 0.45, 0.04, 0.45, 0.7 + s * 0.95, y + 0.44, 5.4); box("awning", 0.04, 0.5, 0.45, 0.7 + s * 1.17, y + 0.68, 5.4); for (const k of [-0.2, 0.2]) box("awning", 0.4, 0.42, 0.03, 0.7 + s * 0.95, y + 0.22, 5.4 + k); } }
+    // stone retaining wall with a board fence on top
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) box(j + i & 1 ? "stone" : "stoneDark", 0.5 - i * 0.05, 0.27, 0.98, -7.45 - i * 0.03, lot(-7) + 0.12 + i * 0.27, 4.4 + j + (i % 2 ? 0.2 : 0));
+    box("wood", 0.05, 1.3, 4.1, -7.6, lot(-7) + 1.8, 6); box("wood", 0.14, 0.07, 4.1, -7.6, lot(-7) + 2.48, 6);
+    for (let i = 0; i < 3; i++) box("wood", 0.14, 1.5, 0.14, -7.6, lot(-7) + 1.8, 4 + i * 2);
+    solids.push({ at: plot(wa, YAW, -7.55, 6), yaw: YAW, x: 0.35, z: 2.1 });
+    pickable(wa, YAW, 14, 8, wf - 0.5, wf + 4, { name: "Office, laundry and garage", mat: "ATTACHED WING", desc: "Walk in under the green awning. The garage stays shut: no photos of it." }, "open");
   }
   function label(text, w, h, x, y, z, bg, fg, sub) {
     const tex = kit.drawn(1024, Math.round((1024 * h) / w), (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = fg; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `700 ${H * (sub ? 0.36 : 0.62)}px Rajdhani, Arial`; g.fillText(text, W / 2, H * (sub ? 0.38 : 0.54), W * 0.92); if (sub) { g.font = `500 ${H * 0.2}px Rajdhani, Arial`; g.fillText(sub, W / 2, H * 0.74, W * 0.9); } });
@@ -590,7 +713,7 @@
     for (const sd of ["z+", "z-"]) for (let u = -L / 2 + 1.6; u < L / 2 - 1; u += 2.8) onWall(L, W, sd, u, 1.5, () => { box("trim", 1.05, 1.3, 0.06, 0, 0, 0.02); box("glass", 0.9, 1.15, 0.04, 0, 0, 0.05); });
     if (Math.hypot(e, n) < 700) solids.push({ at: [e, n], yaw: a, x: l / 2 + 0.4, z: w / 2 + 0.4 });
   }
-  for (const [k, list] of Object.entries(parts)) if (list.length) { const m = new THREE.Mesh(mergeGeometries(list), mats[k]); m.castShadow = m.receiveShadow = true; scene.add(m); }
+  for (const [k, list] of Object.entries(parts)) if (list.length) { const m = new THREE.Mesh(mergeGeometries(list), mats[k]); m.castShadow = k !== "pane"; m.receiveShadow = true; scene.add(m); }
 
   // ─── Plants ────────────────────────────────────────────────────────────────────────────────
   await say("PLANTING THE WOODS");
@@ -677,7 +800,8 @@
   };
   const TINT = { pine: [0.185, 0.46, 0.25], spruce: [0.2, 0.36, 0.17], maple: [0.215, 0.62, 0.32], birch: [0.205, 0.6, 0.4], bush: [0.21, 0.58, 0.33], fern: [0.22, 0.65, 0.42], farLeaf: [0.21, 0.56, 0.26], farNeedle: [0.2, 0.46, 0.15], grass: [0.19, 0.5, 0.42] };
   const planted = {}, trunks = [];
-  const plant = (kind, e, n, s = 1) => (planted[kind] ||= []).push([e, n, s]);
+  const inRooms = (e, n, m = 0.5) => rooms.some((q) => { const a = e - q.at[0], b = n - q.at[1], X = a * q.c + b * q.s, Z = a * q.s - b * q.c; return X > q.x0 - m && X < q.x1 + m && Z > q.z0 - m && Z < q.z1 + m; });
+  const plant = (kind, e, n, s = 1) => { if (kind === "bush") while (s > 0.5 && inRooms(e, n, 0.2 + s * 1.6)) s *= 0.85; /* keep leaves out of the rooms */ if (!inRooms(e, n) && !(kind === "bush" && s <= 0.5)) (planted[kind] ||= []).push([e, n, s]); };
   function grow(shadow) {
     const m4 = new THREE.Matrix4(), c = new THREE.Color(), up = vec(0, 1, 0);
     for (const [kind, list] of Object.entries(planted)) {
@@ -704,9 +828,9 @@
   // Where trees may not stand
   const clearLines = [...PLAN.asphalt.lines, ...PLAN.gravel, [PLAN.trail, 1.6], ...D.roads.map((r) => [r.p, r.w + (r.main ? 6 : 1)])];
   const clearPolys = [PLAN.asphalt.poly, PLAN.clearing, ...PLAN.lawns];
-  const blocked = (e, n, m) => solids.some((s) => { const dx = e - s.at[0], dy = n - s.at[1], c = Math.cos(s.yaw), k = Math.sin(s.yaw); return Math.abs(dx * c + dy * k) < s.x + m && Math.abs(dx * k - dy * c) < s.z + m; });
+  const blocked = (e, n, m, feet) => (feet === undefined ? [...solids, ...footprints] : solids).some((s) => { if (feet !== undefined && s.y1 !== undefined && (feet > s.y1 - 0.3 || feet + 1.4 < s.y0)) return false; const dx = e - s.at[0], dy = n - s.at[1], c = Math.cos(s.yaw), k = Math.sin(s.yaw); return Math.abs(dx * c + dy * k) < s.x + m && Math.abs(dx * k - dy * c) < s.z + m; });
   const open = (e, n, m) => clearPolys.some((P) => inPoly(P, e, n)) || clearLines.some(([P, w]) => toSeg(P, e, n) < w / 2 + m) || blocked(e, n, m);
-  const tree = (kind, e, n, s) => { plant(kind, e, n, s); trunks.push([e, n, 0.35 * s]); };
+  const tree = (kind, e, n, s) => { plant(kind, e, n, s); if (!inRooms(e, n)) trunks.push([e, n, 0.35 * s]); };
 
   // The pines among the log cabins and the trees that frame the house, placed from photos
   for (const [k, e, n, s] of [["pine", -70.2, -26, 1.1], ["pine", -69, -23.6, 1.05], ["pine", -67.6, -21.4, 1.12], ["pine", -61.4, -17.2, 1.15], ["pine", -72, -33.4, 1], ["pine", -82.5, -26, 1.1], ["pine", -80.5, -20, 1.05], ["pine", -83, -33, 1.1], ["pine", -77.5, -13, 1.1], ["pine", -73, -6, 1], ["pine", -84, -15, 1.12], ["pine", -53.6, -14.5, 1.05],
@@ -771,8 +895,9 @@
       if (m === "walk") {
         const hit = state.mode === "orbit" ? orbit.t : pos;
         let e = hit.x, n = -hit.z;
-        for (let k = 0; k < 60 && (blocked(e, n, 0.2) || groundY(e, n) < SEA); k++) { e -= SEAWARD[0]; n -= SEAWARD[1]; }
-        pos.set(e, Math.max(SEA, groundY(e, n)) + EYE, -n); state.pitch = 0;
+        const near0 = state.mode === "fly" ? pos.y - EYE + 0.4 : groundY(e, n) + 1.9;
+        for (let k = 0; k < 60 && (blocked(e, n, 0.1, surface(e, n, near0)) || groundY(e, n) < SEA); k++) { e -= SEAWARD[0]; n -= SEAWARD[1]; }
+        pos.set(e, Math.max(SEA, surface(e, n, near0)) + EYE, -n); state.pitch = 0;
       }
     }
     state.mode = m;
@@ -783,6 +908,12 @@
     const p = o.clone();
     for (let s = 0; s < max; ) { const gap = p.y - Math.max(SEA, groundY(p.x, -p.z)); if (gap < 0.03) return p; const st = Math.max(0.05, gap * 0.45); p.addScaledVector(d, st); s += st; }
     return null;
+  }
+  // Floors and decks under the cursor, for click-to-walk
+  function floorHit(r) {
+    let best = null, bt = 60;
+    for (const f of floors) { const y = f.yb === f.y ? f.y : (f.y + f.yb) / 2, t = (y - r.origin.y) / r.direction.y; if (!(t > 0.2 && t < bt)) continue; const p = r.origin.clone().addScaledVector(r.direction, t); if (within(f, p.x, -p.z)) { best = p; bt = t; } }
+    const g = best && march(r.origin, r.direction, bt); return g && g.distanceTo(r.origin) < bt - 0.5 ? null : best;
   }
   const VIEWS = {
     overview: { mode: "orbit", t: [-45, -10], r: 125, th: 0.75, ph: 0.98 },
@@ -795,11 +926,14 @@
     shore: { mode: "walk", at: [398, -276], to: [560, -205] },
     coast: { mode: "fly", at: [470, -420], y: 95, to: [-60, 10], ty: 45 }
   };
+  for (const [id, v] of Object.entries(ROOMS.views)) VIEWS[id] = { mode: "walk", at: plot(v.b.at, v.b.yaw, v.x, v.z), to: plot(v.b.at, v.b.yaw, v.tx, v.tz), y: v.b.y + (v.up || 0) + EYE, indoors: true };
+  rooms.sort((a, b) => (a.x1 - a.x0) * (a.z1 - a.z0) - (b.x1 - b.x0) * (b.z1 - b.z0)); // a bathroom inside a bigger outline wins
+  const indoors = (p = camera.position) => rooms.find((q) => { const w = within(q, p.x, -p.z); return w && p.y > q.y - 0.2 && p.y < q.y + 2.8; });
   function jump(id) {
     const v = VIEWS[id], from = camera.position.clone(), q0 = camera.quaternion.clone();
     state.spin = false; state.walkTo = null; keys.clear();
     if (v.mode === "orbit") { orbit.t.set(v.t[0], groundY(...v.t) + 1, -v.t[1]); Object.assign(orbit, { r: v.r, th: v.th, ph: v.ph }); }
-    else { const y = v.y ?? Math.max(SEA, groundY(...v.at)) + EYE; pos.set(v.at[0], y, -v.at[1]); const dx = v.to[0] - v.at[0], dn = v.to[1] - v.at[1]; state.yaw = heading(dx, dn); state.pitch = v.ty === undefined ? 0.03 : Math.atan2(v.ty - y, Math.hypot(dx, dn)); }
+    else { const y = v.y ?? Math.max(SEA, surface(...v.at, groundY(...v.at) + 0.5)) + EYE; pos.set(v.at[0], y, -v.at[1]); const dx = v.to[0] - v.at[0], dn = v.to[1] - v.at[1]; state.yaw = heading(dx, dn); state.pitch = v.indoors ? -0.12 : v.ty === undefined ? 0.03 : Math.atan2(v.ty - y, Math.hypot(dx, dn)); }
     state.mode = v.mode;
     v.mode === "orbit" ? applyOrbit() : applyLook();
     const to = camera.position.clone(), q1 = camera.quaternion.clone(), dist = from.distanceTo(to);
@@ -830,7 +964,7 @@
   const lift = (e) => {
     if (!pointers.has(e.pointerId)) return;
     const single = pointers.size === 1; pointers.delete(e.pointerId);
-    if (single && moved < 6 && e.type === "pointerup" && state.mode === "walk" && !state.busy) { const r = rayAt(e.clientX, e.clientY).ray, g = march(r.origin, r.direction, 160); if (g) state.walkTo = [g.x, -g.z]; }
+    if (single && moved < 6 && e.type === "pointerup" && state.mode === "walk" && !state.busy) { const r = rayAt(e.clientX, e.clientY).ray, g = floorHit(r) || march(r.origin, r.direction, 160); if (g) state.walkTo = [g.x, -g.z]; }
   };
   canvas.addEventListener("pointerup", lift); canvas.addEventListener("pointercancel", lift);
   canvas.addEventListener("pointerleave", () => { hover = null; $("tooltip").style.display = "none"; });
@@ -840,7 +974,7 @@
   addEventListener("keyup", (e) => keys.delete(e.code));
   addEventListener("blur", () => keys.clear());
 
-  const free = (e, n) => !blocked(e, n, 0) && !trunks.some((t) => (e - t[0]) ** 2 + (n - t[1]) ** 2 < (t[2] + 0.2) ** 2) && groundY(e, n) > SEA - 0.35 && inside(mid, e, n, 30);
+  const free = (e, n, feet = pos.y - EYE) => !blocked(e, n, 0, feet) && !trunks.some((t) => (e - t[0]) ** 2 + (n - t[1]) ** 2 < (t[2] + 0.2) ** 2) && groundY(e, n) > SEA - 0.35 && inside(mid, e, n, 30);
   function step(dx, dn) { // slide along whatever is in the way
     const e = pos.x, n = -pos.z, stuck = !free(e, n);
     const ok = (a, b) => stuck || free(a, b);
@@ -855,6 +989,7 @@
   let showLabels = true;
   const PLACES = [["Parking lot", -44, -22, 14], ["Office", -34, -11, 7], ["Owner's house", -26, -4, 9], ["Log cabins", -72, -28, 14], ["Cottage 6", -66, -11, 6], ["Cottage 7", -61, 1, 8], ["Cottages 8 and 9", -46, 18, 11], ["Cottage 11", -27, 36, 8], ["Cottage 10", -57, -46, 8], ["The Hilltop", -82, 28, 18], ["Front lawn", -32, -42, 18]];
   function where(e, n) {
+    const q = state.mode !== "orbit" && indoors(); if (q) return q.name;
     const p = PLACES.find((q) => Math.hypot(e - q[1], n - q[2]) < q[3]);
     if (p) return p[0];
     if (groundY(e, n) < 0.3) return "Penobscot Bay";
@@ -876,11 +1011,16 @@
 
   // ─── Loop ──────────────────────────────────────────────────────────────────────────────────
   const shade = { c: vec(1e9, 0, 0), size: 0 };
+  let lit = false;
   function aimSun() {
+    const inside1 = !state.busy && state.mode !== "orbit" && !!indoors();
+    if (inside1 !== lit) { lit = inside1; scene.environment = lit ? lamplight : sky; scene.environmentIntensity = lit ? 0.95 : 0.72; }
     const d = camera.getWorldDirection(vec(0, 0, 0)), high = camera.position.y - groundY(camera.position.x, -camera.position.z);
     const hit = high > 12 ? march(camera.position, d, 700) : null, c = hit || camera.position.clone().addScaledVector(d.setY(0).normalize(), 34);
     c.x = clamp(c.x, -900, 900); c.z = clamp(c.z, -900, 900); c.y = groundY(c.x, -c.z);
-    const want = high > 12 ? clamp(camera.position.distanceTo(c) * 0.85, 70, 230) : 62;
+    if (inside1) c.copy(camera.position);
+    const want = inside1 ? 26 : high > 12 ? clamp(camera.position.distanceTo(c) * 0.85, 70, 230) : 62;
+    sun.shadow.normalBias = inside1 ? 0.012 : 0.06;
     if (c.distanceTo(shade.c) < shade.size * 0.12 && Math.abs(want - shade.size) < shade.size * 0.2) return;
     shade.c.copy(c); shade.size = want;
     const s = sun.shadow.camera;
@@ -909,7 +1049,7 @@
         const v = (fast ? 9 : 2.6) * dt, fe = -Math.sin(state.yaw), fn = Math.cos(state.yaw), l = Math.hypot(f, s) || 1;
         if (f || s) step(((fe * f + fn * s) / l) * v, ((fn * f - fe * s) / l) * v);
         else if (state.walkTo) { const dx = state.walkTo[0] - pos.x, dn = state.walkTo[1] + pos.z, d = Math.hypot(dx, dn), w = Math.min(d, 4 * dt); if (d < 0.3 || !step((dx / d) * w, (dn / d) * w)) state.walkTo = null; }
-        const y = Math.max(SEA, groundY(pos.x, -pos.z)) + EYE; pos.y += (y - pos.y) * Math.min(1, dt * 12);
+        const y = Math.max(SEA, surface(pos.x, -pos.z, pos.y - EYE)) + EYE; pos.y += (y - pos.y) * Math.min(1, dt * 12);
       } else {
         const v = (fast ? 110 : 26) * dt, d = lookDir(state.yaw, state.pitch);
         pos.addScaledVector(d, f * v).addScaledVector(vec(Math.cos(state.yaw), 0, -Math.sin(state.yaw)), s * v); pos.y += (+on("KeyE") - +on("KeyQ")) * v;
@@ -919,14 +1059,15 @@
     }
     aimSun();
     camera.updateMatrixWorld();
-    const v = vec(0, 0, 0), fwd = camera.getWorldDirection(vec(0, 0, 0));
+    const v = vec(0, 0, 0), fwd = camera.getWorldDirection(vec(0, 0, 0)), inRoom = !!indoors(), nearPlane = state.mode === "walk" && !state.busy ? 0.06 : 0.25;
+    if (camera.near !== nearPlane) { camera.near = nearPlane; camera.updateProjectionMatrix(); }
     for (const m of labels) {
       const dist = m.p.distanceTo(camera.position), ahead = v.copy(m.p).sub(camera.position).dot(fwd) > 0;
-      const vis = showLabels && ahead && dist < 330 && dist > 5; m.d.hidden = !vis;
+      const vis = showLabels && !inRoom && ahead && dist < 330 && dist > 5; m.d.hidden = !vis;
       if (vis) { v.copy(m.p).project(camera); m.d.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px) translate(-50%, -50%)`; m.d.style.opacity = clamp(1.25 - dist / 330, 0.35, 1); }
     }
     if (hover && !pointers.size) {
-      const h = pick(...hover), t = $("tooltip");
+      const h = !inRoom && pick(...hover), t = $("tooltip");
       if (h) { const u = h.object.userData; $("tt-name").textContent = u.name; $("tt-mat").textContent = u.mat; $("tt-desc").textContent = u.desc; t.style.display = "block"; t.style.left = Math.min(innerWidth - 260, hover[0] + 16) + "px"; t.style.top = Math.min(innerHeight - 130, hover[1] + 16) + "px"; } else t.style.display = "none";
       hover = null;
     }
@@ -940,7 +1081,7 @@
   }
   animate();
   document.body.classList.add("ready");
-  window.diagram = { kit, state, orbit, pos, jump, setMode, groundY, free, step, picks, keys, VIEWS, get shade() { return shade; } };
+  window.diagram = { kit, state, orbit, pos, jump, setMode, groundY, free, step, picks, keys, VIEWS, get shade() { return shade; }, rooms, surface, blocked, solids, plot, indoors };
 })().catch((e) => {
   console.error(e);
   window.diagramError = String(e.stack || e);
