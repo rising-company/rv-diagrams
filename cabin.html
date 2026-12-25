@@ -761,11 +761,11 @@
       // that surface, so nothing floats or sinks when the body shape changes.
       (function towVehicle() {
         const info = { name: "Tow Vehicle", mat: "Toyota Land Cruiser 200 · white", desc: "" };
-        const AT = [225, L.groundY, 0], REAR = 46.5, FRONT = 158.5, HUB = 15.8, ARCH = 18.4;
+        const AT = [225, L.groundY, 0], REAR = 46.5, FRONT = 158.5, HUB = 15.8, ARCH = 19.8;
         const D = THREE.DoubleSide;
         const paint = outM({ color: 0xf0f1ee, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04, side: D });
         const trim = outM({ color: 0x17181a, roughness: 0.62, side: D }), pane = outM({ color: 0x07090a, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.03, side: D });
-        const bright = outM({ color: 0xe6e8ea, roughness: 0.09, metalness: 1, side: D }), alloy = outM({ color: 0xb9bdc1, roughness: 0.34, metalness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.1, side: D });
+        const bright = outM({ color: 0xeef1f6, roughness: 0.05, metalness: 1, side: D }), alloy = outM({ color: 0xb9bdc1, roughness: 0.34, metalness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.1, side: D });
         const red = outM({ color: 0xa80d12, roughness: 0.1, emissive: 0x2c0000, clearcoat: 1, clearcoatRoughness: 0.03, side: D });
         const clear = outM({ color: 0x6d767c, roughness: 0.06, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02, side: D });
         const orange = outM({ color: 0xf07a12, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.03, side: D });
@@ -792,21 +792,23 @@
         const lower = {
           y0: 10, y1: 51.5,
           w: spline([[10, 34.5], [14, 37.2], [22, 38.4], [32, 38.8], [42, 38.6], [47, 38], [50, 36.8], [51.5, 35.2]]),
-          xr: spline([[10, 7], [13, 2.6], [17, 0.3], [23, 0], [26.8, 0.5], [27.8, 5], [36, 4.4], [44, 4], [49, 5.4], [51.5, 7.4]]),
+          xr: spline([[10, 15], [13.5, 8], [16.5, 2.2], [19.5, 0.3], [23, 0], [27, 0.3], [33, 1.2], [37, 2.8], [40, 4.2], [44, 4.3], [49, 5.6], [51.5, 7.4]]),
           xf: spline([[10, 186], [14, 191], [19, 194], [26, 195], [32, 194.7], [40, 193.6], [46, 192.4], [49.5, 191], [51.5, 187.6]]),
           rf: 14, rr: 7, bow: 6, hood: true
         };
         const upper = {
           y0: 48, y1: 73.6,
           w: spline([[48, 37], [52, 35.9], [60, 33.7], [67, 31.4], [70, 29.6], [72.4, 26], [73.6, 21]]),
-          xr: spline([[48, 5.6], [51.5, 7.6], [60, 12.4], [68, 17], [71, 20], [72.6, 25], [73.6, 32]]),
-          xf: spline([[48, 146], [51, 141], [56, 134.6], [62, 127], [68, 118.6], [71, 112.6], [72.6, 105], [73.6, 93]]),
-          rf: 7, rr: 7, bow: 5, hood: false
+          xr: spline([[48, 6.6], [51.5, 8.2], [60, 13], [68, 17.6], [71, 20.6], [72.6, 26], [73.6, 36]]),
+          xf: spline([[48, 146], [51.5, 140], [56, 134], [60, 128.4], [64, 121.6], [67, 115.4], [70, 107], [71.8, 98], [73, 86], [73.6, 74]]),
+          rf: 5, rr: 4, bow: 1.6, hood: false
         };
         // The bonnet falls away towards the nose.
         const dip = (g, x) => (g.hood && x > 138 ? 1 - 0.3 * Math.min(1, (x - 138) / 55) ** 1.35 : 1);
         const drop = (g, x, y) => (y > 25 ? 25 + (y - 25) * dip(g, x) : y);
-        const SIDE = 132, CORNER = 12, END = 26, RING = 2 * SIDE + 4 * CORNER + 2 * END;
+        // The bonnet is crowned; the body top stays level under both screens so their edges run straight.
+        const swell = (g, x) => (g.hood ? 2.2 * Math.min(1, Math.max(0, (x - 142) / 22)) : 1.6);
+        const SIDE = 132, CORNER = 12, END = 44, RING = 2 * SIDE + 4 * CORNER + 2 * END;
         const ringCache = new Map();
         function ring(g, y) {
           const key = `${g.hood}|${y.toFixed(2)}`;
@@ -826,7 +828,13 @@
           const mid = (a + b) / 2;
           for (const p of pts) {
             const t = Math.max(0, (p[0] - mid) / (b - mid)) ** 5, u = Math.max(0, (mid - p[0]) / (mid - a)) ** 9;
-            p[0] += (1 - (p[1] / w) ** 2) * (g.bow * t - 2 * u) - g.bow * t;
+            p[0] += (1 - (p[1] / w) ** 2) * (g.bow * t - (g.hood ? 2 : 0.5) * u) - g.bow * t;
+            // Tailgate: set in behind the step pad between the bumper corners, with a scoop for the plate.
+            if (g.hood && u > 0.4) {
+              const ease = (v, e0, e1) => { const k = Math.min(1, Math.max(0, (v - e0) / (e1 - e0))); return k * k * (3 - 2 * k); }, z = Math.abs(p[1]);
+              p[0] += Math.max(0, 4.5 - a) * ease(y, 26.6, 27.6) * (1 - ease(z, 30.4, 31.6));
+              p[0] += 1.5 * ease(y, 30.4, 33.6) * (1 - ease(y, 39.4, 40.6)) * (1 - ease(z, 12, 18.5));
+            }
           }
           ringCache.set(key, pts);
           return pts;
@@ -857,6 +865,19 @@
           const out = from === "r" ? n.z : from === "l" ? -n.z : from === "f" ? n.x : -n.x;
           return p.addScaledVector(n, out < 0 ? -off : off);
         }
+        const flank = (from, s, y, off) => {
+          const a = y < 51.4 ? on(lower, from, s, y, off) : null, b = y > 48.1 ? on(upper, from, s, y, off) : null;
+          return !a ? b : !b ? a : Math.abs(a.z) > Math.abs(b.z) ? a : b;
+        };
+        const along = (pts, t) => {
+          const d = [0];
+          for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+          const at = t * d[d.length - 1];
+          let i = 1;
+          while (i < pts.length - 1 && d[i] < at) i++;
+          const k = (at - d[i - 1]) / Math.max(1e-6, d[i] - d[i - 1]);
+          return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k];
+        };
         const gridGeo = (nu, nv, at) => {
           const pos = [], uv = [], idx = [];
           for (let j = 0; j <= nv; j++)
@@ -884,7 +905,13 @@
             const y = (a[1] * (1 - u) + b[1] * u) * (1 - v) + (d[1] * (1 - u) + c[1] * u) * v;
             return on(g, from, s, y, off);
           }), m, { shadow: false });
-        const line = (g, from, pts, m, r = 0.13, off = 0.02, step = 2.5) => {
+        // Side glass: ruled between a sill line and a header line, both listed rear to front.
+        const glazing = (from, sill, head, m, off, nu = 30, nv = 12) =>
+          lay(gridGeo(nu, nv, (u, v) => {
+            const a = along(sill, u), b = along(head, u);
+            return flank(from, a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, off);
+          }), m, { shadow: false });
+        const line = (g, from, pts, m, r = 0.13, off = 0.07, step = 2.5) => {
           const out = [];
           for (let i = 0; i + 1 < pts.length; i++) {
             const [a, b] = [pts[i], pts[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
@@ -895,11 +922,16 @@
 
         // Painted skin: rings, then the crown pulled in to the centreline. Wheel openings are
         // dropped triangles whose rim is snapped to the arch.
-        function skin(g, rows, crown, arches) {
+        function skin(g, rows, arches) {
           const pos = [], idx = [], CAP = 9;
           for (let j = 0; j <= rows + CAP; j++) {
             const y = g.y0 + ((g.y1 - g.y0) * Math.min(j, rows)) / rows, t = Math.max(0, j - rows) / CAP;
-            for (const [x, z] of ring(g, y)) pos.push(x, drop(g, x, y + crown * (1 - (1 - t) ** 2)), z * (1 - t));
+            const mid = (g.xr(y) + g.xf(y)) / 2, w = g.w(y);
+            for (const [x0, z] of ring(g, y)) {
+              // Points drawn in from the corners follow the bowed nose forward, so the crown stays smooth.
+              const x = x0 + g.bow * Math.max(0, (x0 - mid) / (g.xf(y) - mid)) ** 5 * (z / w) ** 2 * (1 - (1 - t) ** 2);
+              pos.push(x, drop(g, x, y + swell(g, x) * (1 - (1 - t) ** 2)), z * (1 - t));
+            }
           }
           const inside = (i) => arches && Math.abs(pos[i * 3 + 2]) > 26 && [REAR, FRONT].find((x) => Math.hypot(pos[i * 3] - x, pos[i * 3 + 1] - HUB) < ARCH);
           const cut = pos.slice();
@@ -926,15 +958,16 @@
           geo.computeVertexNormals();
           lay(geo, paint);
         }
-        skin(lower, 34, 2.2, true);
-        skin(upper, 24, 1.6, false);
+        skin(lower, 52, true);
+        skin(upper, 24, false);
         const part = (w, h, d, m, x, y, z, r = 0.3, rot = null) => put(roundedBox(w, h, d, r, 4), m, [AT[0] + x, AT[1] + y, AT[2] + z], info, { rot });
         part(176, 9, 58, dark, 98, 14.5, 0, 1); // floor and chassis
 
         for (const s of [1, -1]) {
           const f = s > 0 ? "r" : "l";
           for (const x of [REAR, FRONT]) {
-            lay(new THREE.CylinderGeometry(ARCH - 0.1, ARCH - 0.1, 13.4, 48, 1, true, Math.PI / 2 - 0.42, Math.PI + 0.84).rotateX(-Math.PI / 2 * 1).translate(x, HUB, s * 31.5), dark);
+            lay(new THREE.CylinderGeometry(ARCH - 0.1, ARCH - 0.1, 13.4, 48, 1, true, Math.PI / 2 - 0.42, Math.PI + 0.84).rotateX(Math.PI / 2).translate(x, HUB, s * 31.5), dark);
+            lay(new THREE.CircleGeometry(ARCH - 0.1, 48, -0.42, Math.PI + 0.84).translate(x, HUB, s * 25), dark); // inner wall of the arch
             const lip = [];
             for (let i = 0; i <= 36; i++) {
               const a = -0.2 + (i / 36) * (Math.PI + 0.4), y = HUB + ARCH * Math.sin(a);
@@ -943,30 +976,30 @@
             lay(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lip), 90, 0.5, 10), paint);
           }
           // Glass: black surround, then the door glass, rear door, quarter light and cargo pane.
-          patch(upper, f, [[25.4, 51.8], [136.5, 49.9], [115.4, 69.4], [30, 68.8]], trim, 0.12, 0.05, 60, 12);
-          patch(upper, f, [[94.8, 51.6], [131.5, 50.9], [113.8, 68.5], [94.8, 68.7]], pane, 0.24, 0.05, 24, 12);
-          patch(upper, f, [[65, 51.9], [91, 51.7], [91, 68.7], [65, 68.6]], pane, 0.24, 0.05, 20, 12);
-          patch(upper, f, [[57, 52], [63.8, 51.9], [63.8, 68.5], [58, 68.4]], pane, 0.24, 0.05);
-          patch(upper, f, [[27, 52.5], [55, 52.1], [56, 68.2], [31.4, 67.8]], pane, 0.24, 0.16, 24, 12);
-          // Shut lines.
-          line(lower, f, [[138.4, 49], [138.6, 38], [137, 14]], dark);
-          line(lower, f, [[93, 50.4], [93, 14]], dark);
-          line(lower, f, [[52.6, 50.4], [54.6, 45], [62, 36], [66.6, 27], [67, 14]], dark);
-          line(lower, f, [[67, 14], [137, 14]], dark);
-          line(lower, f, [[5.6, 27.4], [28.6, 27.4]], dark, 0.1);
-          if (s > 0) line(lower, f, [[33, 39.6], [40.6, 39.6], [40.6, 46.8], [33, 46.8], [33, 39.6]], dark, 0.09); // fuel door
+          glazing(f, [[30.2, 57], [31, 54.6], [33.6, 53.2], [56.5, 52.1], [96, 49.6], [138.4, 47.4]], [[34, 67.6], [35.2, 69.6], [38, 70.2], [94, 69.4], [105, 67.9], [113, 65], [120, 61], [128, 55.4], [138.6, 47.6]], trim, 0.14, 110, 16);
+          glazing(f, [[33.4, 57.4], [34.4, 55.2], [37, 54.4], [54.4, 53.6]], [[36.6, 67], [37.6, 68.4], [39.6, 68.9], [56.8, 68.9]], pane, 0.26, 30, 14);
+          glazing(f, [[58.4, 53], [65.6, 52.6]], [[60.6, 68.8], [65.6, 68.8]], pane, 0.26, 10, 14);
+          glazing(f, [[66.6, 52.5], [91.2, 51.2]], [[66.6, 68.8], [90.8, 68.6]], pane, 0.26, 24, 14);
+          glazing(f, [[97.4, 50.8], [134, 48.8]], [[96.2, 68.2], [104.4, 66.8], [112, 64], [119, 60], [126.6, 54.6], [134, 49]], pane, 0.26, 44, 14);
+          // Shut lines. The rear door swells back, then sweeps round the wheel arch to the sill.
+          const curve = (pts) => new THREE.CatmullRomCurve3(pts.map(([x, y]) => new V3(x, y, 0)), false, "centripetal").getPoints(40).map((q) => [q.x, q.y]);
+          line(lower, f, curve([[56.2, 50.8], [54.4, 45.7], [53.8, 40.7], [55.4, 37.4], [60, 34.4], [64.1, 29.6], [66.6, 24.6], [68, 20.6], [70, 19.3], [80, 19.2], [93.5, 19.2]]), dark, 0.13, 0.07, 1);
+          line(lower, f, curve([[95.2, 49.6], [96.3, 44], [96.4, 38], [95.7, 29.6], [93.5, 19.2]]), dark);
+          line(lower, f, curve([[137.4, 47.4], [138.4, 41], [138.5, 34], [138.3, 25.6], [137, 20], [134, 18.7], [120, 18.8], [93.5, 19.2]]), dark, 0.13, 0.07, 1);
+          line(lower, f, curve([[14.4, 41], [15.4, 38.6], [18.6, 37.4], [33, 36.4]]), dark, 0.1); // bumper to quarter panel
+          if (s > 0) line(lower, f, [[26, 39.4], [34.4, 39.4], [34.4, 46.2], [26, 46.2], [26, 39.4]], dark, 0.09); // fuel door
           // Bonnet edge.
           {
-            const top = (x, z) => new V3(x, drop(lower, x, 51.5 + 2.2 * (1 - (z / 35.2) ** 2)) + 0.06, s * z);
+            const top = (x, z) => new V3(x, drop(lower, x, 51.5 + swell(lower, x) * (1 - (z / 35.2) ** 2)) + 0.06, s * z);
             lay(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[143, 32.6], [155, 32.4], [168, 31.4], [178, 29]].map(([x, z]) => top(x, z))), 40, 0.12, 8), dark, { shadow: false });
           }
           // Chrome mouldings, handles, running board, mud flaps.
-          patch(lower, f, [[68, 21.6], [92, 21.6], [92, 24.4], [66.8, 24.4]], alloy, 0.55, 0.05);
-          patch(lower, f, [[94, 21.6], [135, 21.6], [135.6, 24.4], [94, 24.4]], alloy, 0.55, 0.05);
-          for (const x of [60.5, 101.5]) {
-            const a = on(lower, f, x - 4, 43.4, 0.1), b = on(lower, f, x + 4, 43.4, 0.1);
+          patch(lower, f, [[70.6, 22.2], [94, 22], [94.6, 24.8], [70, 25]], bright, 0.55, 0.05);
+          patch(lower, f, [[95, 22], [134.4, 21.6], [134.8, 24.2], [95.6, 24.8]], bright, 0.55, 0.05);
+          for (const [x, hy] of [[61.6, 44.2], [102.7, 42.6]]) {
+            const a = on(lower, f, x - 4.6, hy, 0.1), b = on(lower, f, x + 4.6, hy - 0.1, 0.1);
             lay(tube([[a.x, a.y, a.z], [a.x + 0.8, a.y, a.z + s * 1.3], [b.x - 0.8, b.y, b.z + s * 1.3], [b.x, b.y, b.z]], 0.62, { bend: 0.6 }), paint);
-            patch(lower, f, [[x - 3, 42.4], [x + 3, 42.4], [x + 3, 44.4], [x - 3, 44.4]], trim, 0.06, 0.2);
+            patch(lower, f, [[x - 3, hy - 1], [x + 3, hy - 1], [x + 3, hy + 1], [x - 3, hy + 1]], trim, 0.06, 0.2);
           }
           part(66, 2.4, 6.4, trim, 101.5, 12.4, s * 38, 0.9);
           part(62, 0.5, 0.5, bright, 101.5, 13, s * 41.2, 0.2);
@@ -974,13 +1007,13 @@
           part(0.7, 7, 10, trim, FRONT - ARCH - 1, 11.5, s * 32.5, 0.2, [0, 0, -0.06]);
           // Mirror.
           const m = on(upper, f, 128, 51.5);
-          part(3, 2, 7, trim, 127, 51.4, m.z + s * 2.4, 0.8);
-          part(5.2, 7.4, 10.4, paint, 126.4, 55, m.z + s * 8, 2.5);
-          part(0.4, 6, 8.8, mirrorSkin(), 123.7, 55, m.z + s * 8, 0.15);
-          part(2, 1, 6, orange, 128.3, 54.4, m.z + s * 9.4, 0.4);
+          part(3, 2, 7, trim, 130.4, 50, m.z + s * 2.4, 0.8);
+          part(5.2, 7.4, 10.4, paint, 129.8, 53, m.z + s * 8, 2.5);
+          part(0.4, 6, 8.8, mirrorSkin(), 127.1, 53, m.z + s * 8, 0.15);
+          part(2, 1, 6, orange, 131.7, 52.4, m.z + s * 9.4, 0.4);
           // Roof rail on its feet.
-          lay(tube([[29, 72.4, s * 25.6], [33, 74.8, s * 25.4], [100, 75, s * 25.2], [105, 72.2, s * 25.2]], 0.85, { bend: 4 }), trim);
-          for (const x of [52, 78]) part(4, 3, 1.4, trim, x, 74, s * 25.3, 0.4);
+          lay(tube([[28, 72.6, s * 25.4], [33, 75, s * 25.4], [70, 75.2, s * 25.2], [90, 74, s * 25], [99, 70.8, s * 25]], 0.85, { bend: 4 }), trim);
+          for (const x of [58]) part(4, 2.6, 1.4, trim, x, 74, s * 25.3, 0.4);
 
           // Lamps. Seen from the front/rear for the face, from the side for the wrap.
           const q = (z0, z1, ya, yb, yc, yd) => [[s * z0, ya], [s * z1, yb], [s * z1, yc], [s * z0, yd]];
@@ -990,17 +1023,20 @@
             const p = on(lower, "f", s * z, 38.2, 0.35), n = on(lower, "f", s * z, 38.2, 1.35).sub(p).normalize();
             put(lathe([[2.5, 0], [2.6, 0.3], [2.2, 0.5], [1.9, 0.2], [0, 0.55]], 32), bright, [AT[0] + p.x, AT[1] + p.y, p.z], info, { shadow: false }).quaternion.setFromUnitVectors(new V3(0, 1, 0), n);
           }
-          patch(lower, f, [[177.5, 39.8], [184, 38.8], [184, 41.8], [175, 43]], orange, 0.55, 0.1);
+          patch(lower, f, [[175, 38.8], [184, 37.6], [184, 40.6], [173, 41.4]], orange, 0.55, 0.1);
           {
             const p = on(lower, "f", s * 28, 22, 0.2), n = on(lower, "f", s * 28, 22, 1.2).sub(p).normalize();
             put(lathe([[2.4, 0], [2.4, 0.5], [1.9, 0.6], [1.7, 0.2], [0, 0.4]], 32), bright, [AT[0] + p.x, AT[1] + p.y, p.z], info, { shadow: false }).quaternion.setFromUnitVectors(new V3(0, 1, 0), n);
           }
-          patch(lower, "b", q(22.4, 37, 39, 38.6, 49.8, 49.2), trim, 0.08, 0.08);
-          patch(lower, "b", q(23, 36.6, 42, 41.8, 49.3, 48.7), red, 0.4, 0.1);
-          patch(lower, "b", q(23.4, 30.4, 39.4, 39.3, 41.8, 41.8), clear, 0.4, 0.1);
-          patch(lower, "b", q(30.7, 36.6, 39.3, 39.1, 41.8, 41.7), red, 0.4, 0.1);
-          patch(lower, f, [[5.6, 39.2], [9.6, 40], [12.4, 49], [7, 49.8]], red, 0.4, 0.1);
-          patch(lower, "b", q(31, 35.6, 21.4, 21.6, 26.4, 26.4), red, 0.25, 0.1);
+          // Tail lamps: a slanted inner half on the tailgate, the outer half wrapping the corner.
+          const lamp = (z0, z1, z2, z3, ya, yb) => [[s * z0, ya], [s * z1, ya], [s * z2, yb], [s * z3, yb]];
+          patch(lower, "b", lamp(21.6, 37.2, 34.8, 26, 40, 51), trim, 0.08, 0.04, 26, 14);
+          patch(lower, "b", lamp(23.2, 32.6, 32.6, 26.6, 43, 50.6), red, 0.42, 0.06, 18, 12);
+          patch(lower, "b", lamp(22.2, 32.6, 32.6, 23.1, 40.4, 42.9), clear, 0.42, 0.06, 18, 6);
+          patch(lower, "b", lamp(33.2, 37, 34.9, 33.2, 40.4, 50.6), red, 0.42, 0.04, 14, 14);
+          patch(lower, f, [[5.4, 40.4], [14, 40.7], [12.8, 50.6], [6.8, 50.6]], red, 0.42, 0.08);
+          patch(lower, "b", lamp(33.8, 36.6, 36.4, 33.8, 45.2, 48.4), orange, 0.5, 0.35, 10, 8);
+          patch(lower, "b", lamp(32, 35.8, 35.8, 32.4, 20.8, 27.6), red, 0.25, 0.08);
           for (const z of [12, 25]) {
             const p = on(lower, "b", s * z, 20.8, 0);
             put(new THREE.CylinderGeometry(0.75, 0.75, 0.3, 20), paint, [AT[0] + p.x - 0.1, AT[1] + p.y, p.z], info, { rot: [0, 0, Math.PI / 2], shadow: false });
@@ -1009,16 +1045,21 @@
         function mirrorSkin() { return bright; }
 
         // Windscreen and tailgate glass, wipers, spoiler, aerial.
-        patch(upper, "f", [[-33.4, 51.4], [33.4, 51.4], [28.4, 70.6], [-28.4, 70.6]], trim, 0.1, 0.08, 30, 12);
-        patch(upper, "f", [[-32.4, 52.4], [32.4, 52.4], [27.6, 69.8], [-27.6, 69.8]], pane, 0.24, 0.08, 30, 12);
-        patch(upper, "b", [[-33, 51.6], [33, 51.6], [27.6, 70], [-27.6, 70]], trim, 0.1, 0.1, 30, 12);
-        patch(upper, "b", [[-32, 52.6], [32, 52.6], [26.8, 69.2], [-26.8, 69.2]], pane, 0.24, 0.1, 30, 12);
+        patch(upper, "f", [[-33.2, 51.8], [33.2, 51.8], [27.4, 70.2], [-27.4, 70.2]], trim, 0.12, 0.02, 30, 14);
+        patch(upper, "f", [[-32.4, 52.6], [32.4, 52.6], [26.8, 69.5], [-26.8, 69.5]], pane, 0.24, 0.02, 30, 14);
+        patch(upper, "b", [[-33.4, 52], [33.4, 52], [27.6, 70.8], [-27.6, 70.8]], trim, 0.1, 0.015, 30, 12);
+        patch(upper, "b", [[-33, 52.4], [33, 52.4], [27.3, 70.5], [-27.3, 70.5]], pane, 0.2, 0.015, 30, 12);
         for (const z of [-4, 20]) line(upper, "f", [[z, 52.4], [z - 21, 54.2]], trim, 0.32, 0.6);
-        line(upper, "b", [[-3, 53.4], [17, 54.4]], trim, 0.34, 0.7);
+        line(upper, "b", [[-5, 53.8], [16.5, 54.8]], trim, 0.34, 0.7);
         {
-          const g = roundedBox(13, 1.7, 48, 0.8, 5);
-          put(g, paint, [AT[0] + 20.4, AT[1] + 71.9, 0], info, { rot: [0, 0, 0.02] });
-          part(0.5, 0.7, 12, red, 13.9, 71.6, 0, 0.2);
+          // Spoiler: carries the roof back over the glass, its ends turning down onto the pillars.
+          const pw = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+          lay(gridGeo(60, 28, (u, v) => {
+            const e = Math.abs(2 * u - 1), a = v * Math.PI * 2, k = e > 0.93 ? Math.sqrt(Math.max(0.002, 1 - ((e - 0.93) / 0.07) ** 2)) : 1;
+            const dx = 7 * pw(Math.cos(a), 0.7) * (0.55 + 0.45 * k), thick = (0.75 + 0.7 * e ** 3) * k;
+            return new V3(19 + 1.6 * e ** 4 + dx, 72.5 - 2.3 * e ** 4 + thick * pw(Math.sin(a), 0.8) + dx * 0.1, (2 * u - 1) * 28.4);
+          }), paint);
+          part(0.5, 0.7, 12, red, 12.1, 71.8, 0, 0.2);
           part(5, 2, 1, paint, 30, 75.9, 0, 0.5, [0, 0, 0.3]);
         }
 
@@ -1040,11 +1081,12 @@
         emblem("f", 36.8, 1.2);
 
         // Tailgate: shut lines, garnish with the name, blank plate, step pad, hitch receiver.
-        line(lower, "b", [[-31, 28.4], [-31, 38.6]], dark);
-        line(lower, "b", [[31, 28.4], [31, 38.6]], dark);
-        line(lower, "b", [[-31, 28.4], [31, 28.4]], dark, 0.2);
+        line(lower, "b", [[-31.2, 28], [-32, 34], [-32.9, 39.8], [-32.9, 50]], dark, 0.15, 0.3);
+        line(lower, "b", [[31.2, 28], [32, 34], [32.9, 39.8], [32.9, 50]], dark, 0.15, 0.3);
+        for (const s of [-1, 1]) line(lower, "b", [[s * 17, 40.6], [s * 22, 39.8], [s * 32.8, 39.7]], dark, 0.1); // split between upper and lower gate
+        line(lower, "b", [[-31, 28.2], [31, 28.2]], dark, 0.2);
         emblem("b", 46.4, 1);
-        patch(lower, "b", [[-18.6, 40.4], [18.6, 40.4], [18.6, 43], [-18.6, 43]], bright, 0.7, 0.08, 24, 4);
+        patch(lower, "b", [[-18.4, 40.4], [18.4, 40.4], [19.4, 43.4], [-19.4, 43.4]], bright, 0.8, 0.1, 24, 4);
         const letter = (s0, s1, y0, y1, str, color, size) => {
           const w = 1024, h = Math.round((w * (y1 - y0)) / (s1 - s0));
           const map = kit.drawn(w, h, (g) => {
@@ -1061,10 +1103,11 @@
         };
         letter(-13, 13, 40.8, 42.6, "LAND CRUISER", "#3b4045", 0.95);
         letter(24, 29, 35.4, 37.4, "V8", "#7d8387", 1);
-        patch(lower, "b", [[-7, 32.8], [7, 32.8], [7, 39.8], [-7, 39.8]], trim, 0.15, 0.04, 8, 4);
-        patch(lower, "b", [[-6, 33.4], [6, 33.4], [6, 39.2], [-6, 39.2]], plateMat, 0.4, 0.02, 8, 4);
-        part(5.4, 0.8, 60, trim, 3.4, 27.3, 0, 0.3);
-        patch(lower, "b", [[-9, 13.5], [9, 13.5], [9, 20.5], [-9, 20.5]], trim, 0.2, 0.1, 10, 6);
+        patch(lower, "b", [[-6.5, 32.6], [6.5, 32.6], [6.5, 39.2], [-6.5, 39.2]], trim, 0.15, 0.04, 8, 4);
+        patch(lower, "b", [[-6, 33], [6, 33], [6, 38.8], [-6, 38.8]], plateMat, 0.4, 0.02, 8, 4);
+        part(5.2, 0.7, 61.4, trim, 3.1, 27.4, 0, 0.25);
+        for (let j = 0; j < 6; j++) part(0.25, 0.2, 59, dark, 1.3 + j * 0.62, 27.8, 0, 0.05);
+        patch(lower, "b", [[-9.6, 13.6], [9.6, 13.6], [9.6, 25.6], [-9.6, 25.6]], trim, 0.2, 0.1, 10, 6);
         for (const [y, h, z, w] of [[18.9, 0.6, 0, 3.6], [15.5, 0.6, 0, 3.6], [17.2, 3.4, 1.6, 0.6], [17.2, 3.4, -1.6, 0.6]]) part(4, h, w, trim, -0.6, y, z, 0.12);
 
         // Wheels: five paired spokes and all-terrain tread.
@@ -1089,7 +1132,7 @@
         const face = new THREE.Shape().absarc(0, 0, 9.1, 0, Math.PI * 2);
         for (let i = 0; i < 5; i++) {
           const c = (i / 5) * Math.PI * 2 + Math.PI / 2;
-          wedge(face.holes, 4.4, 8.2, c - 0.075, c + 0.075);
+          wedge(face.holes, 4.8, 8.2, c - 0.035, c + 0.035);
           wedge(face.holes, 3.5, 8.2, c + 0.33, c + (Math.PI * 2) / 5 - 0.33);
         }
         const spokes = new THREE.ExtrudeGeometry(face, { depth: 1, bevelEnabled: true, bevelSize: 0.16, bevelThickness: 0.28, bevelSegments: 3, curveSegments: 40 });
@@ -1648,9 +1691,11 @@
         const cream = outM({ color: 0xcdbd96, roughness: 0.5 }), sheetMat = outM({ color: 0xd6d9db, roughness: 0.27, metalness: 1 });
         const z = (d) => L.halfWid + SK + d;
         const bay = { name: "Storage Hatch", mat: "Aluminium door", desc: "Outside access to the space under the bed." };
-        plate(27, 14, 2.6, 0.25, polishedMat, 1, -78, 5, bay);
-        plate(26, 13, 2.2, 0.42, sheetMat, 1, -78, 5, bay);
-        plate(3.6, 3, 0.4, 0.75, black.out, 1, -78, 9.4, bay);
+        for (const side of [1, -1]) {
+          plate(27, 14, 2.6, 0.25, polishedMat, side, -78, 5, bay);
+          plate(26, 13, 2.2, 0.42, sheetMat, side, -78, 5, bay);
+          plate(3.6, 3, 0.4, 0.75, black.out, side, -78, 9.4, bay);
+        }
         const heater = { name: "Water Heater Door", mat: "Painted steel", desc: "" };
         plate(13, 12, 1.4, 0.5, cream, 1, 33.4, 5, heater);
         plate(3, 6, 0.3, 0.62, galvMat, 1, 37, 4, heater);
@@ -1666,11 +1711,10 @@
         box(9.2, 0.25, 3.6, satinMat, 30, 57.6, hz + 0.9, hood, { r: 0.08, rot: [0.75, 0, 0] });
         const rv = onShell("curb", -13, 47, SK);
         put(lathe([[2.5, 0], [2.5, 0.25], [2.1, 0.6], [1.7, 0.5], [0, 0.5]], 40), satinMat, [-13, 47, rv.z - 0.1], { name: "Plumbing Vent", mat: "Aluminium", desc: "" }, { rot: [Math.PI / 2 - 0.12, 0, 0] });
-        // Street side: refrigerator service vent and a small hatch behind the wheels.
+        // Street side: refrigerator service vent.
         const fridge = { name: "Refrigerator Vent", mat: "Louvred panel", desc: "Behind the refrigerator." };
         plate(17, 17, 1, 0.4, white.out, -1, 34, 14, fridge);
         for (let j = 0; j < 11; j++) for (const x of [30.2, 37.8]) box(6.6, 0.7, 0.35, gasket.out, x, 7.6 + j * 1.28, -z(0.42), fridge, { r: 0.1, rot: [0.5, 0, 0] });
-        plate(11, 13, 1, 0.45, sheetMat, -1, -62, 8, { name: "Service Hatch", mat: "Aluminium door", desc: "" });
       })();
 
       // ═══════════════════════════════════════════════════════════════════
@@ -2240,11 +2284,9 @@ function tallBox(x0, x1, z0, z1, y0, y1, m, info, o) {
       }
       const pedestal = { name: "Table Pedestal", mat: "Chrome", desc: "" };
       put(lathe([[5.2, 0], [5.2, 0.25], [4.8, 0.6], [2.4, 0.95], [1.75, 1.5], [1.6, 2.4], [1.6, 25.6], [1.75, 25.9], [4.6, 26.6], [4.9, 27.1], [0, 27.1]], 56), chrome.in, [102.4, 0.08, 0], pedestal);
-      // U of lockers around the dinette: both sides plus a run across the front cap, above the window.
-      const dinetteLocker = { name: "Overhead Locker", mat: "Laminate", desc: "Wraps the front cap above the dinette." };
-      overhead(88.8, 140, -47, -32, 58, woodMat, dinetteLocker);
-      overhead(88.8, 140, 32, 47, 58, woodMat, dinetteLocker);
-      overhead(112, 140, -32, 32, 58, woodMat, dinetteLocker);
+      // One run of lockers across the front cap, above the window.
+      const dinetteLocker = { name: "Overhead Locker", mat: "Laminate", desc: "Across the front cap, above the dinette window." };
+      overhead(112, 140, -47, 47, 58, woodMat, dinetteLocker);
 
       // ── Cabinet fronts, handles and small fittings ───────────────────────────
       // Lowest point of the curved ceiling above an aisle-facing face at |z|, minus a margin.
@@ -2275,9 +2317,7 @@ function tallBox(x0, x1, z0, z1, y0, y1, m, info, o) {
       fronts("z", 24, -1, -15.3, 18, 25, 33, 2, "none");
       fronts("z", -16, 1, 18.2, 42.8, 58, yTop(16), 1, "bottom"); // over the fridge
       fronts("z", 30, -1, -15.3, 43, 58.5, yTop(30), 2, "none"); // galley locker, push-to-open
-      fronts("z", -32, 1, 88.8, 99, 58.5, 67.5, 1, "bottom"); // dinette lockers
-      fronts("z", 32, -1, 88.8, 99, 58.5, 67.5, 1, "bottom");
-      fronts("x", 112, -1, -22, 22, 58.5, 68, 2, "bottom");
+      fronts("x", 112, -1, -33, 33, 58.5, 67.5, 3, "bottom"); // dinette lockers
       fronts("z", -32, 1, -23.5, 15.9, 3, 29, 2, "top"); // vanity
       fronts("x", -54.6, 1, -16, 16, 2, 14, 2, "top"); // bed base
       fronts("z", -38, 1, 59, 88, 2, 28, 2, "top"); // under the lounge window
