@@ -50,6 +50,7 @@ with a king-bed conversion at the rear and a U-shaped front dinette).
 
 - Curved aluminium shell with windows, tandem axle, A-frame tongue, propane cover and rooftop A/C
 - Entry door that swings open, and a camera move that steps you inside
+- Exterior matched to photos of the real trailer: window layout, corner stone guards, hatches, lettering and club number, with its white Land Cruiser 200 at the hitch (plates left blank)
 - First-person cabin: galley, fridge column, corner end table, mid-bath (shower, lavatory, toilet), wardrobes, U-dinette and king bed
 - Bathroom door (swings out into the aisle) and a roll-up shower door
 - Curb-side awning that extends and retracts; reflective riveted aluminium shell with rock guard and stone guard
