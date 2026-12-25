@@ -570,7 +570,7 @@
       const [oak, plank, linen, gravel, reclaimed] = await Promise.all([kit.scan("oak", 46), kit.scan("floor", 50), kit.scan("linen", 15), kit.scan("gravel", 44), kit.scan("reclaimed", 26)]);
       const woodMat = inM({ ...oak, color: 0xd2d8d8, roughness: 0.78, normalScale: vec2(0.35), clearcoat: 0.22, clearcoatRoughness: 0.35 });
       const frontMat = inM({ ...oak, color: 0xd9dfdf, roughness: 0.72, normalScale: vec2(0.35), clearcoat: 0.3, clearcoatRoughness: 0.3 });
-      const floorMat = inM({ ...plank, color: 0x74879a, roughness: 0.85, normalScale: vec2(0.7) });
+      const floorMat = inM({ ...plank, color: 0xa3a9ac, roughness: 0.85, normalScale: vec2(0.7) });
       const tableMat = inM({ ...reclaimed, color: 0xd9dcd6, roughness: 0.8, normalScale: vec2(0.8), clearcoat: 0.35, clearcoatRoughness: 0.32 });
       const cloth = (color, extra) => inM({ ...linen, color, roughness: 1, normalScale: vec2(0.7), sheen: 0.35, sheenRoughness: 0.7, sheenColor: 0xffffff, ...extra });
       const beddingMat = cloth(0xf3eee4), infillMat = cloth(0xe2d9c8), blanketMat = cloth(0x6f87a3), pillowMat = cloth(0xfbf8f2), rugMat = cloth(0x24394a);
@@ -1521,7 +1521,7 @@
         }
       }, { srgb: false });
       const shellOuterMat = outM({ color: 0xdfe1e3, roughness: 0.27, metalness: 1, vertexColors: true, normalMap: skinNormal, roughnessMap: brushed });
-      const linerMat = inM({ color: 0xc9cdd0, roughness: 0.4, metalness: 0.85, normalMap: linerNormal, normalScale: vec2(0.7) });
+      const linerMat = inM({ color: 0xe9ebec, roughness: 0.42, metalness: 0.72, normalMap: linerNormal, normalScale: vec2(0.7) });
       const vinylNormal = kit.normalFrom(512, 512, (h, w) => {
         for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) h[y * w + x] = 0.5 * lattice(x >> 2, y >> 2) + 0.5 * lattice((x >> 3) + 7, (y >> 3) + 3);
       }, 0.5);
@@ -1567,7 +1567,7 @@
       shellMesh(shellSkin("i", null, true, (k) => k < CEILING_K), linerMat, linerInfo);
       shellMesh([...shellSkin("i", null, true, (k) => k >= CEILING_K), ...caps("i", false, true)], ceilingMat, linerInfo);
       shellMesh(edgeBand((k, i) => quadOpening.has(qkey(k, i))), jambMat, null);
-      // Cove strip where the vinyl meets the metal.
+      // Cove strip where the vinyl meets the metal, broken at the windows and the entry door.
       const coveY = innerRings[CEILING_K][0][1];
       (function cove() {
         const ring = ringPoints(profile(ringAt(coveY, -0.15), -0.15)), pts = [];
@@ -1575,11 +1575,24 @@
           const v = new V3(p[0], p[1], p[2]);
           if (!pts.length || pts[pts.length - 1].distanceTo(v) > 1.2) pts.push(v);
         });
-        put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), pts.length * 2, 0.32, 8, true), nickelMat, [0, 0, 0], linerInfo);
+        const gaps = OPENINGS.filter((o) => o.kind !== "well").map((o) => cutBounds(o.id)).filter((b) => b.y0 < coveY && b.y1 > coveY);
+        const open = (p) => gaps.some((b) => {
+          const long = b.side === "curb" || b.side === "street", s = long ? p.x : p.z, across = long ? p.z : p.x;
+          return s > b.s0 - 0.9 && s < b.s1 + 0.9 && across * (b.side === "curb" || b.side === "front" ? 1 : -1) > 30;
+        });
+        const loop = new THREE.CatmullRomCurve3(pts, true, "centripetal").getSpacedPoints(1600).slice(0, -1), start = Math.max(0, loop.findIndex(open));
+        let run = [];
+        for (let i = 0; i <= loop.length; i++) {
+          const p = loop[(start + i) % loop.length];
+          if (i < loop.length && !open(p)) { run.push(p); continue; }
+          if (run.length > 3) put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(run), Math.ceil(run.length / 3), 0.32, 8), nickelMat, [0, 0, 0], linerInfo);
+          run = [];
+        }
       })();
 
       // Windows: tinted panes in rounded extruded frames, trimmed on both sides.
       const windowInfo = { name: "Window", mat: "Tinted safety glass", desc: "Position read from the gaps in the floorplan's wall line." };
+      const knobInfo = { name: "Window Knob", mat: "Round turning knob", desc: "Turns to open the vent at the bottom of the window." };
       const windowFrames = (b, parent = scene, shift = null) =>
         [[OUTER_TRIM, black.out], [OUTER_SEAL, gasket.out], [INNER_TRIM, nickelMat]].forEach(([section, m]) => {
           const g = shellFrame(b, section);
@@ -1595,6 +1608,17 @@
         if (!bar) return;
         const pts = Array.from({ length: 13 }, (_, i) => onShell(o.side, bar[0][0] + ((bar[1][0] - bar[0][0]) * i) / 12, bar[0][1] + ((bar[1][1] - bar[0][1]) * i) / 12, SK - 0.1));
         put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.6, 10), black.out, [0, 0, 0], windowInfo);
+        if (o.side === "rear") return;
+        // Round fluted knob at the right-hand end of the bar, as seen from inside: turn it to swing the vent out.
+        const ks = o.side === "street" ? b.s1 - 2.4 : b.s0 + 2.4, ky = bar[0][1] - 0.2;
+        const seat = onShell(o.side, ks, ky, SK - 0.65), n = onShell(o.side, ks, ky, SK - 1.65).sub(seat).normalize();
+        const rim = Array.from({ length: 120 }, (_, i) => {
+          const a = (i / 120) * Math.PI * 2, r = 0.98 + 0.06 * Math.cos(12 * a);
+          return new THREE.Vector2(r * Math.cos(a), r * Math.sin(a));
+        });
+        const grip = new THREE.ExtrudeGeometry(new THREE.Shape(rim), { depth: 0.45, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelOffset: -0.1, bevelSegments: 3 }).rotateX(-Math.PI / 2).translate(0, 0.72, 0);
+        for (const [g, m] of [[lathe([[0.8, 0], [0.8, 0.2], [0.42, 0.32], [0.42, 0.7], [0, 0.7]], 32), nickelMat], [grip, black.in], [lathe([[0.5, 1.27], [0.46, 1.34], [0, 1.36]], 32), nickelMat]])
+          put(g, m, seat.toArray(), knobInfo).quaternion.setFromUnitVectors(new V3(0, 1, 0), n);
       });
       // Wheel openings: rolled aluminium lip, open at the bottom.
       ["well-curb", "well-street"].forEach((id) => {
@@ -2198,10 +2222,11 @@ function tallBox(x0, x1, z0, z1, y0, y1, m, info, o) {
         [[45.4, 40, -25], [44.5, 37.4, -25.2], [44.5, 35.6, -24.4]]
       ]) put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new V3(...q))), 40, 0.13, 8), black.in, [0, 0, 0], tv);
 
-      // Angled cabinet under the TV, carried forward along the wall to the dinette.
+      // Angled cabinet under the TV. Forward of it the wall is open: a 16″ slot, wide enough for a
+      // 5-gallon YETI bucket (12.9″ at the rim), then the street-side dinette bench.
       const endTable = { name: "End Table", mat: "Corner cabinet", desc: "Angled counter under the TV." };
-      prismPlan(clipConvex([[43, -47], [88.4, -47], [88.4, -38], [57.4, -38], [44, -18], [43, -18]], PLAN), 0, 29, woodMat, endTable);
-      prismPlan(clipConvex([[43, -47], [88.6, -47], [88.6, -37.2], [58, -37.2], [44.6, -17], [43, -17]], PLAN), 29, 1.2, counterMat, { name: "End Table Top", mat: "Solid surface", desc: "" }, { r: 0.35 });
+      prismPlan(clipConvex([[43, -47], [57.4, -47], [57.4, -38], [44, -18], [43, -18]], PLAN), 0, 29, woodMat, endTable);
+      prismPlan(clipConvex([[43, -47], [58, -47], [58, -37.2], [44.6, -17], [43, -17]], PLAN), 29, 1.2, counterMat, { name: "End Table Top", mat: "Solid surface", desc: "" }, { r: 0.35 });
 
       // ── Curb side, rear → front ──────────────────────────────────────────────
       tallBox(-66.1, -51.5, 25, 47, 0, 90, woodMat, { name: "Linen Closet", mat: "Laminate cabinet", desc: "" });
@@ -2287,28 +2312,28 @@ function tallBox(x0, x1, z0, z1, y0, y1, m, info, o) {
       const dinetteInfo = {
         name: "U-Dinette",
         mat: "Painted plywood benches",
-        desc: "Converted from the factory front dinette — benches wrap the front cap."
+        desc: "Converted from the factory front dinette — two equal legs, level with the edge of the table, and a deeper bench across the front."
       };
-      planBox(88.8, 140, -47, -21.4, 0, 17.1, benchMat, dinetteInfo);
-      planBox(88.8, 140, 21.4, 47, 0, 17.1, benchMat, dinetteInfo);
-      planBox(116.4, 140, -21.4, 21.4, 0, 17.1, benchMat, dinetteInfo);
+      planBox(74.4, 140, -47, -21.4, 0, 17.1, benchMat, dinetteInfo);
+      planBox(74.4, 140, 21.4, 47, 0, 17.1, benchMat, dinetteInfo);
+      planBox(101.4, 140, -21.4, 21.4, 0, 17.1, benchMat, dinetteInfo);
       // Seat tops overhang the bases a touch, with eased edges and a finger hole to lift them.
       const seatTop = (x0, x1, z0, z1, hx, hz) => {
         planBox(x0, x1, z0, z1, 17.15, 0.85, benchMat, dinetteInfo, { r: 0.32 });
         put(lathe([[0.75, 0], [0.75, 0.03], [0, 0.03]], 28), recess.in, [hx, 18, hz], dinetteInfo, { shadow: false });
       };
-      seatTop(88.4, 140, -47, -21.05, 102, -24.5);
-      seatTop(88.4, 140, 21.05, 47, 102, 24.5);
-      seatTop(116, 140, -20.95, 20.95, 119.5, 0);
+      seatTop(74, 140, -47, -21.05, 94, -24.5);
+      seatTop(74, 140, 21.05, 47, 94, 24.5);
+      seatTop(101, 140, -20.95, 20.95, 108, 0);
       const tableInfo = { name: "Dinette Table", mat: "Reclaimed wood top", desc: "31⅝″ × 42″ (from the floorplan) on a pedestal." };
       const boardW = 31.6 / 5;
       for (let j = 0; j < 5; j++) {
         // Boards run the 42″ way; each is cut from a different stretch of timber.
         const g = planarUV(roundedBox(boardW - 0.06, 1.6, 42, 0.16, 3), "z", { offset: [j * 11.3, 3.25 + 6.5 * (j % 4)] });
-        put(g, tableMat, [102.4 - 15.8 + boardW * (j + 0.5), 28, 0], tableInfo);
+        put(g, tableMat, [89.8 - 15.8 + boardW * (j + 0.5), 28, 0], tableInfo);
       }
       const pedestal = { name: "Table Pedestal", mat: "Chrome", desc: "" };
-      put(lathe([[5.2, 0], [5.2, 0.25], [4.8, 0.6], [2.4, 0.95], [1.75, 1.5], [1.6, 2.4], [1.6, 25.6], [1.75, 25.9], [4.6, 26.6], [4.9, 27.1], [0, 27.1]], 56), chrome.in, [102.4, 0.08, 0], pedestal);
+      put(lathe([[5.2, 0], [5.2, 0.25], [4.8, 0.6], [2.4, 0.95], [1.75, 1.5], [1.6, 2.4], [1.6, 25.6], [1.75, 25.9], [4.6, 26.6], [4.9, 27.1], [0, 27.1]], 56), chrome.in, [89.8, 0.08, 0], pedestal);
       // One run of lockers across the front cap, above the window.
       const dinetteLocker = { name: "Overhead Locker", mat: "Laminate", desc: "Across the front cap, above the dinette window." };
       overhead(112, 140, -47, 47, 58, woodMat, dinetteLocker);
@@ -2345,7 +2370,6 @@ function tallBox(x0, x1, z0, z1, y0, y1, m, info, o) {
       fronts("x", 112, -1, -33, 33, 58.5, 67.5, 3, "bottom"); // dinette lockers
       fronts("z", -32, 1, -23.5, 15.9, 3, 29, 2, "top"); // vanity
       fronts("x", -54.6, 1, -16, 16, 2, 14, 2, "top"); // bed base
-      fronts("z", -38, 1, 59, 88, 2, 28, 2, "top"); // under the lounge window
       fronts("x", -119, 1, -22, 22, 59.5, 66, 2, "none"); // over the rear window
 
       mixer(2, 35.5, 43.4, 6.4, 10, { name: "Galley Faucet", mat: "Chrome", desc: "" }, -1);
@@ -3186,7 +3210,7 @@ function tallBox(x0, x1, z0, z1, y0, y1, m, info, o) {
       }
 
       const JUMPS = {
-        dinette: { via: [], pos: [66, -4], look: [132, 34, 4], before: () => setDoor("bath", false) },
+        dinette: { via: [], pos: [62, -4], look: [132, 30, 2], before: () => setDoor("bath", false) },
         galley: { via: [], pos: [12, 8], look: [12, 38, 47], before: () => setDoor("bath", false) },
         bath: { via: [], pos: [-15, -15], look: [16, 26, -30], before: () => setDoor("bath", true) },
         bed: { via: [], pos: [-44, 4], look: [-132, 26, 0], before: () => setDoor("bath", false) }
@@ -3227,9 +3251,9 @@ cutters.forEach((f) => f(on));
         [-5, 16, -28, -11], // toilet
         [15.9, 43, -60, -9.5], // bath front wall + fridge
         [43, 54, -60, -18], // end table
-        [54, 88.8, -60, -34],
+        [54, 74, -60, -34], // its narrow end and the bucket slot
         [-66.1, 43, 23.5, 60], // curb cabinets + galley
-        [88.8, 200, -60, 60] // dinette
+        [74, 200, -60, 60] // dinette, its legs a palm clear of the door opening
       ];
       function obstacles() {
         const list = STATIC_OBSTACLES.slice();
@@ -3472,7 +3496,7 @@ cutters.forEach((f) => f(on));
         const { x, z } = player;
         if (z < -10 && x > -24 && x < 16) return "BATHROOM";
         if (x < -42) return "BEDROOM";
-        if (x > 75) return "DINETTE";
+        if (x > 72) return "DINETTE";
         if (x > 40) return "ENTRY";
         return "GALLEY";
       }
