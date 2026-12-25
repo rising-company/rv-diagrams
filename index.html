@@ -22,22 +22,6 @@
         flex-direction: column;
       }
 
-      /* Scanlines */
-      body::before {
-        content: "";
-        position: fixed;
-        inset: 0;
-        background: repeating-linear-gradient(
-          to bottom,
-          transparent 0px,
-          transparent 3px,
-          rgba(0, 0, 0, 0.04) 3px,
-          rgba(0, 0, 0, 0.04) 4px
-        );
-        pointer-events: none;
-        z-index: 100;
-      }
-
       header {
         padding: 48px 48px 32px;
         border-bottom: 1px solid #1a2a20;
@@ -78,14 +62,14 @@
         font-family: "Share Tech Mono", monospace;
         font-size: 12px;
         letter-spacing: 0.2em;
-        color: #6e8f80;
+        color: #93b3a5;
         text-transform: uppercase;
         margin-bottom: 24px;
       }
 
       .grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
         gap: 16px;
       }
 
@@ -101,6 +85,21 @@
         overflow: hidden;
       }
 
+      .card-shot {
+        display: block;
+        width: calc(100% + 48px);
+        height: auto;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        margin: -24px -24px 20px;
+        border-bottom: 1px solid #1a2a20;
+      }
+
+      .card:focus-visible {
+        outline: 2px solid #3af0a0;
+        outline-offset: 3px;
+      }
+
       .card::before {
         content: "";
         position: absolute;
@@ -110,6 +109,7 @@
         height: 2px;
         background: linear-gradient(90deg, #3af0a0, #2a7adf);
         opacity: 0;
+        z-index: 1;
         transition: opacity 0.2s;
       }
 
@@ -158,7 +158,7 @@
         font-family: "Share Tech Mono", monospace;
         font-size: 12px;
         letter-spacing: 0.05em;
-        color: #6e8f80;
+        color: #93b3a5;
         background: #0a1410;
         border: 1px solid #1a3020;
         border-radius: 3px;
@@ -183,13 +183,17 @@
         border-top: 1px solid #1a2a20;
         font-family: "Share Tech Mono", monospace;
         font-size: 12px;
-        color: #61856d;
+        color: #82a898;
         letter-spacing: 0.1em;
       }
 
       /* Lucide icons, squared (design system → Icons) */
       .icon { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.5px; stroke-linecap: square; stroke-linejoin: miter; vertical-align: -0.25em; }
       .icon * { vector-effect: non-scaling-stroke; }
+
+      @media (max-width: 720px) {
+        header, main, footer { padding-left: 20px; padding-right: 20px; }
+      }
     </style>
     <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
@@ -206,7 +210,7 @@
     <header>
       <div class="eyebrow">// RV Power Systems</div>
       <h1>RV Diagrams</h1>
-      <p>Interactive 3D component maps — open in any browser, no install required</p>
+      <p>Interactive 3D component maps — open in a browser, no install required</p>
     </header>
 
     <main>
@@ -214,6 +218,7 @@
       <div class="grid">
 
         <a class="card" href="battery-box.html">
+          <img class="card-shot" src="assets/preview-battery-box.webp" width="960" height="540" alt="Path-traced render of two blue LiFePO4 batteries in a wood frame" />
           <div class="card-tag">// Power · Storage</div>
           <div class="card-title">Battery Box Structure</div>
           <div class="card-desc">
@@ -230,6 +235,7 @@
         </a>
 
         <a class="card" href="cabin.html">
+          <img class="card-shot" src="assets/preview-cabin.webp" width="960" height="540" alt="Path-traced render of a polished Airstream trailer at a campsite, awning out" />
           <div class="card-tag">// Layout · Walkthrough</div>
           <div class="card-title">Airstream Safari 25′ Cabin</div>
           <div class="card-desc">
@@ -247,6 +253,6 @@
       </div>
     </main>
 
-    <footer>// rv-diagrams &mdash; drag to rotate &middot; scroll to zoom &middot; hover to inspect</footer>
+    <footer>// rv-diagrams &mdash; drag to rotate &middot; scroll to zoom &middot; hover to inspect &middot; hold still to path trace</footer>
   </body>
 </html>

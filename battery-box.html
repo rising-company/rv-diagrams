@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>RV Battery Setup — 3D Structure</title>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=Share+Tech+Mono&amp;family=Rajdhani:wght@500;700&amp;display=swap" media="print" onload="this.media = 'all'" />
     <style>
-      @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Share+Tech+Mono&family=Rajdhani:wght@500;700&display=swap");
-
       * {
         margin: 0;
         padding: 0;
@@ -39,6 +39,12 @@
         right: 0;
         bottom: 0;
         pointer-events: none;
+        text-shadow: 0 0 2px rgba(0, 0, 0, 0.9), 0 1px 6px rgba(0, 0, 0, 0.75);
+        background:
+          radial-gradient(ellipse 460px 260px at 0 0, rgba(4, 6, 9, 0.72), transparent),
+          radial-gradient(ellipse 340px 360px at 100% 0, rgba(4, 6, 9, 0.72), transparent),
+          radial-gradient(ellipse 480px 380px at 0 100%, rgba(4, 6, 9, 0.75), transparent),
+          radial-gradient(ellipse 300px 220px at 100% 100%, rgba(4, 6, 9, 0.7), transparent);
       }
 
       .title-block {
@@ -66,7 +72,7 @@
       .title-block .sub {
         font-family: "Share Tech Mono", monospace;
         font-size: 12px;
-        color: #5a8a7a;
+        color: #82a898;
         margin-top: 6px;
         letter-spacing: 0.1em;
       }
@@ -108,7 +114,7 @@
       .legend-sub {
         font-family: "Share Tech Mono", monospace;
         font-size: 12px;
-        color: #4a7a6a;
+        color: #82a898;
         margin-left: 24px;
         margin-top: -4px;
         margin-bottom: 3px;
@@ -125,7 +131,7 @@
       .controls-hint p {
         font-family: "IBM Plex Sans", system-ui, sans-serif;
         font-size: 0.875rem;
-        color: #6e8f80;
+        color: #93b3a5;
         line-height: 1.9;
       }
       .controls-hint span {
@@ -146,7 +152,7 @@
       .stats-panel .stat-label {
         font-family: "Share Tech Mono", monospace;
         font-size: 12px;
-        color: #6e8f80;
+        color: #93b3a5;
         letter-spacing: 0.1em;
         text-transform: uppercase;
       }
@@ -157,19 +163,50 @@
         letter-spacing: 0.06em;
       }
 
-      /* Scanline overlay */
-      .scanlines {
+      /* Render readout, also the path-tracing toggle */
+      .render-toggle {
+        display: block;
+        margin: 0 0 0 auto;
+        padding: 0;
+        background: none;
+        border: 0;
+        text-align: right;
+        pointer-events: auto;
+        cursor: pointer;
+      }
+      .render-toggle:disabled { cursor: default; }
+      .render-toggle:focus-visible { outline: 1px solid #3af0a0; outline-offset: 6px; }
+      .render-toggle > span { display: block; }
+      .render-toggle .stat-detail {
+        font-family: "Share Tech Mono", monospace;
+        font-size: 12px;
+        color: #8fb5a4;
+        letter-spacing: 0.08em;
+        margin-top: 2px;
+      }
+      .render-toggle:not(:disabled):hover .stat-detail { color: #3af0a0; }
+
+      #canvas-container canvas {
+        touch-action: none;
+        opacity: 0;
+        transition: opacity 0.6s;
+      }
+      .ready #canvas-container canvas { opacity: 1; }
+
+      #loading {
         position: absolute;
         inset: 0;
-        background: repeating-linear-gradient(
-          to bottom,
-          transparent 0px,
-          transparent 3px,
-          rgba(0, 0, 0, 0.04) 3px,
-          rgba(0, 0, 0, 0.04) 4px
-        );
+        display: grid;
+        place-content: center;
+        font-family: "Share Tech Mono", monospace;
+        font-size: 12px;
+        letter-spacing: 0.2em;
+        text-align: center;
+        color: #a9c8bb;
         pointer-events: none;
+        transition: opacity 0.4s;
       }
+      .ready #loading { opacity: 0; }
 
       /* Corner decorations */
       .corner {
@@ -238,6 +275,14 @@
       /* Lucide icons, squared (design system → Icons) */
       .icon { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.5px; stroke-linecap: square; stroke-linejoin: miter; vertical-align: -0.25em; }
       .icon * { vector-effect: non-scaling-stroke; }
+
+      @media (max-width: 720px) {
+        .hud { background: linear-gradient(rgba(4, 6, 9, 0.6), transparent 22%, transparent 66%, rgba(4, 6, 9, 0.65)); }
+        .title-block { top: 20px; left: 20px; }
+        .title-block h2 { font-size: 22px; }
+        .legend { left: 20px; bottom: 20px; }
+        .stats-panel, .controls-hint, .corner { display: none; }
+      }
     </style>
     <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
@@ -252,9 +297,9 @@
 </head>
   <body>
     <div id="canvas-container"></div>
+    <div id="loading" role="status">LOADING SCENE</div>
 
     <div class="hud">
-      <div class="scanlines"></div>
       <div class="corner tl"></div>
       <div class="corner tr"></div>
       <div class="corner bl"></div>
@@ -263,7 +308,7 @@
       <div class="title-block">
         <h1>RV Power Systems</h1>
         <h2>BATTERY BOX<br />STRUCTURE</h2>
-        <div class="sub">// 3D COMPONENT MAP · DRAG TO ROTATE</div>
+        <div class="sub">// 3D COMPONENT MAP · HOLD STILL TO PATH TRACE</div>
       </div>
 
       <div class="stats-panel">
@@ -279,12 +324,17 @@
           <div class="stat-label">Components</div>
           <div class="stat-value">7 PARTS</div>
         </div>
+        <button class="render-toggle" id="stat-render" title="Toggle path tracing" disabled>
+          <span class="stat-label">Render</span>
+          <span class="stat-value">LOADING</span>
+          <span class="stat-detail">&nbsp;</span>
+        </button>
       </div>
 
       <div class="legend">
         <div class="legend-title">// Materials</div>
         <div class="legend-item">
-          <div class="swatch" style="background: #8b6914"></div>
+          <div class="swatch" style="background: #dcb47c"></div>
           <div class="legend-label">Wood Frame</div>
         </div>
         <div class="legend-sub">Edge-beam cube + top retention beam</div>
@@ -294,10 +344,10 @@
         </div>
         <div class="legend-sub">Bottom fill + 2× top buffer pads</div>
         <div class="legend-item">
-          <div class="swatch" style="background: #2a7adf"></div>
+          <div class="swatch" style="background: #2468c4"></div>
           <div class="legend-label">Lithium Batteries</div>
         </div>
-        <div class="legend-sub">x2 LiFePO₄ cells (parallel)</div>
+        <div class="legend-sub">2× 100Ah LiFePO₄ (parallel)</div>
         <div class="legend-item">
           <div
             class="swatch"
@@ -327,758 +377,533 @@
       <div class="tt-desc" id="tt-desc"></div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script>
-      // ─── Scene Setup ───────────────────────────────────────────────────────────
-      const W = window.innerWidth,
-        H = window.innerHeight;
-      const renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        alpha: true
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.min.js",
+          "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.min.js",
+          "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.min.js",
+          "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js",
+          "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.nodes.js": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.nodes.min.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+          "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+          "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/src/index.js",
+          "three-mesh-bvh/webgpu": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/src/webgpu/index.js",
+          "three-mesh-bvh/worker": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/src/workers/index.js",
+          "three-gpu-pathtracer/webgpu": "https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.31/src/webgpu/index.js",
+          "oidn-webgpu": "https://cdn.jsdelivr.net/npm/oidn-webgpu@0.7.1/dist/oidn.js"
+        }
+      }
+    </script>
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js" />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.nodes.min.js" />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.min.js" />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.min.js" />
+    <script src="render-kit.js"></script>
+    <script src="assets/lumber.js"></script>
+    <script type="module">
+      const kit = await RenderKit.start({
+        container: document.getElementById("canvas-container"),
+        near: 0.1,
+        far: 80,
+        samples: 200,
+        gi: { radius: 1.1, thickness: 0.12, intensity: 3, ao: 0.8 },
+        onStatus: RenderKit.bindStatus(document.getElementById("stat-render"))
       });
-      renderer.setSize(W, H);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      document
-        .getElementById("canvas-container")
-        .appendChild(renderer.domElement);
+      const { THREE, scene, camera, renderer, roundedBox, planarUV, lathe, tube } = kit;
+      kit.uExposure.value = 1.0;
 
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x0a0c10);
-      scene.fog = new THREE.Fog(0x0a0c10, 18, 35);
+      // ─── Studio ───────────────────────────────────────────────────────────────
+      // One warm key with real falloff; the rest is softboxes in the environment, so metal
+      // and plastic have something to reflect.
+      scene.background = new THREE.Color(0x07090c);
+      const softbox = (d, dir, up, w, h, feather) => {
+        const c = d.dot(dir);
+        if (c <= 0) return 0;
+        const side = _s.crossVectors(up, dir).normalize(), top = _t.crossVectors(dir, side);
+        const ease = (v, lim) => THREE.MathUtils.smoothstep(lim - Math.abs(v), 0, feather);
+        return ease(d.dot(side) / c, w) * ease(d.dot(top) / c, h);
+      };
+      const _s = new THREE.Vector3(), _t = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), X = new THREE.Vector3(1, 0, 0);
+      const overhead = new THREE.Vector3(0.15, 1, 0.1).normalize(), left = new THREE.Vector3(-1, 0.35, 0.35).normalize(), back = new THREE.Vector3(0.4, 0.3, -1).normalize();
+      scene.environment = kit.envFrom(1024, 512, (d) => {
+        const fill = 0.012 + 0.03 * Math.max(0, d.y);
+        const a = softbox(d, overhead, X, 0.5, 0.3, 0.1) * 5;
+        const b = softbox(d, left, Y, 0.35, 0.8, 0.1) * 1.5;
+        const c = softbox(d, back, Y, 0.9, 0.16, 0.06) * 2.6;
+        return [fill + a + b * 0.82 + c * 0.86, fill * 1.05 + a * 0.98 + b * 0.93 + c * 1.0, fill * 1.2 + a * 0.94 + b * 1.08 + c * 0.96];
+      });
 
-      const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 100);
-      camera.position.set(5.5, 4.5, 7);
-      camera.lookAt(0, 0.5, 0);
-
-      // ─── Lights ────────────────────────────────────────────────────────────────
-      const ambient = new THREE.AmbientLight(0x102030, 0.6);
-      scene.add(ambient);
-
-      const keyLight = new THREE.DirectionalLight(0x80c8ff, 1.2);
-      keyLight.position.set(5, 8, 5);
-      keyLight.castShadow = true;
-      keyLight.shadow.mapSize.width = 2048;
-      keyLight.shadow.mapSize.height = 2048;
-      scene.add(keyLight);
-
-      const fillLight = new THREE.DirectionalLight(0x3af0a0, 0.35);
-      fillLight.position.set(-4, 3, -3);
-      scene.add(fillLight);
-
-      const rimLight = new THREE.DirectionalLight(0x2050ff, 0.25);
-      rimLight.position.set(0, -2, -6);
-      scene.add(rimLight);
-
-      // ─── Grid floor ────────────────────────────────────────────────────────────
-      const gridHelper = new THREE.GridHelper(20, 20, 0x1a3a2a, 0x111820);
-      gridHelper.position.y = -1.51;
-      scene.add(gridHelper);
+      const key = new THREE.SpotLight(0xffe6c8, 1050, 40, 0.4, 0.85, 2);
+      key.position.set(5.2, 8.5, 5.5);
+      key.target.position.set(0, -0.4, 0);
+      key.radius = 0.55; // path tracer: size of the lamp, for soft shadow edges
+      key.castShadow = true;
+      key.shadow.mapSize.set(4096, 4096);
+      key.shadow.camera.near = 4;
+      key.shadow.camera.far = 20;
+      key.shadow.bias = -0.0002;
+      key.shadow.normalBias = 0.006;
+      key.shadow.radius = 5;
+      scene.add(key, key.target);
 
       // ─── Materials ─────────────────────────────────────────────────────────────
-      function mat(
-        color,
-        rough = 0.7,
-        metal = 0.05,
-        opacity = 1,
-        transparent = false
-      ) {
-        return new THREE.MeshStandardMaterial({
-          color,
-          roughness: rough,
-          metalness: metal,
-          transparent,
-          opacity
+      const mat = (o) => new THREE.MeshPhysicalMaterial({ roughness: 0.6, metalness: 0, ...o });
+      const noise = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+
+      const pine = await kit.scan("pine", 2); // four boards per tile, each half a unit wide
+      const woodMat = mat({ ...pine, color: 0xf0d9b8, roughness: 1, normalScale: new THREE.Vector2(0.55, 0.55) });
+      const endGrain = kit.drawn(512, 512, (g, w) => {
+        g.fillStyle = "#c99d63";
+        g.fillRect(0, 0, w, w);
+        for (let r = 6; r < 900; r += 9 + ((r * 7) % 5)) {
+          g.strokeStyle = `rgba(116,74,34,${0.28 + ((r * 13) % 10) / 40})`;
+          g.lineWidth = 2.4;
+          g.beginPath();
+          g.ellipse(-60, w + 140, r * 1.05, r, 0, 0, 7);
+          g.stroke();
+        }
+        const rnd = noise(3);
+        for (let i = 0; i < 5000; i++) {
+          g.fillStyle = `rgba(80,48,20,${rnd() * 0.22})`;
+          g.fillRect(rnd() * w, rnd() * w, 1.5, 1.5);
+        }
+      }, { tile: 0.5 });
+      const endMat = mat({ map: endGrain, roughness: 0.85 });
+
+      const foamNormal = kit.normalFrom(512, 512, (h, w) => {
+        // Closed-cell skin: packed shallow dimples of varied size.
+        const rnd = noise(17);
+        h.fill(1);
+        for (let i = 0; i < 5200; i++) {
+          const cx = rnd() * w, cy = rnd() * w, r = 2 + rnd() * 4.5, R = Math.ceil(r);
+          for (let y = -R; y <= R; y++)
+            for (let x = -R; x <= R; x++) {
+              const q = (x * x + y * y) / (r * r);
+              if (q < 1) {
+                const at = ((Math.round(cy) + y + w) % w) * w + ((Math.round(cx) + x + w) % w);
+                h[at] = Math.min(h[at], 1 - Math.sqrt(1 - q) * 0.8);
+              }
+            }
+        }
+      }, 1.1, 0.42);
+      const foamMat = mat({ color: 0xe4dccb, roughness: 0.96, normalMap: foamNormal, normalScale: new THREE.Vector2(0.5, 0.5), sheen: 0.3, sheenRoughness: 0.8, sheenColor: 0xfff6e6 });
+
+      const grain = kit.normalFrom(512, 512, (h, w) => {
+        // Spark-eroded mould texture on the ABS case.
+        const rnd = noise(29);
+        for (let i = 0; i < h.length; i++) h[i] = rnd();
+        for (let pass = 0; pass < 2; pass++) {
+          const s = h.slice();
+          for (let y = 0; y < w; y++)
+            for (let x = 0; x < w; x++) {
+              let t = 0;
+              for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) t += s[((y + j + w) % w) * w + ((x + k + w) % w)];
+              h[y * w + x] = t / 9;
+            }
+        }
+      }, 2.2, 0.5);
+      const grainScale = new THREE.Vector2(0.35, 0.35);
+      const caseMat = mat({ color: 0x16386f, roughness: 0.42, normalMap: grain, normalScale: grainScale });
+      const lidMat = mat({ color: 0x2468c4, roughness: 0.36, normalMap: grain, normalScale: grainScale });
+      const seamMat = mat({ color: 0x05080d, roughness: 0.8 });
+      const brassMat = mat({ color: 0xe2b35a, roughness: 0.24, metalness: 1 });
+      const steelMat = mat({ color: 0xc9ccd0, roughness: 0.28, metalness: 1 });
+      const tinMat = mat({ color: 0xdadcde, roughness: 0.32, metalness: 1 });
+      const copperMat = mat({ color: 0xe08a5c, roughness: 0.34, metalness: 1 });
+      const screwMat = mat({ color: 0xb99a55, roughness: 0.38, metalness: 1 });
+      const recessMat = mat({ color: 0x0c0a07, roughness: 0.9 });
+      const redPlastic = mat({ color: 0xb8160c, roughness: 0.4 });
+      const blackPlastic = mat({ color: 0x101113, roughness: 0.45 });
+
+      // Cable jackets carry their gauge as surface print, like the real thing.
+      const jacket = (base, ink, text) =>
+        mat({
+          roughness: 0.46,
+          clearcoat: 0.25,
+          clearcoatRoughness: 0.4,
+          map: kit.drawn(2048, 256, (g, w, h) => {
+            g.fillStyle = base;
+            g.fillRect(0, 0, w, h);
+            g.fillStyle = ink;
+            g.font = "600 40px 'IBM Plex Sans', system-ui, sans-serif";
+            g.textBaseline = "middle";
+            g.fillText(text, 60, h * 0.36);
+          })
         });
-      }
+      const posBusMat = jacket("#b3140a", "rgba(255,240,235,.85)", "2 AWG  ·  FINE STRAND COPPER");
+      const negBusMat = jacket("#141517", "rgba(235,238,240,.8)", "2 AWG  ·  FINE STRAND COPPER");
+      const posOutMat = jacket("#b3140a", "rgba(255,240,235,.85)", "4 AWG  ·  FINE STRAND COPPER");
+      const negOutMat = jacket("#141517", "rgba(235,238,240,.8)", "4 AWG  ·  FINE STRAND COPPER");
 
-      const woodMat = mat(0x8b6914, 0.85, 0.0);
-      const foamMat = mat(0xe8e0d0, 0.95, 0.0, 0.8, true);
-      const battMat = mat(0x1a3a6a, 0.35, 0.5);
-      const battAccent = mat(0x2a7adf, 0.3, 0.6);
-      const posWireMat = mat(0xcc2200, 0.4, 0.3);
-      const negWireMat = mat(0x111111, 0.5, 0.2);
-
-      const termMat = mat(0xddaa30, 0.2, 0.9);
-
-      // ─── Helpers ───────────────────────────────────────────────────────────────
-      const interactables = [];
-
-      function box(w, h, d, mat, x, y, z, name, material, desc) {
-        const geo = new THREE.BoxGeometry(w, h, d);
-        const mesh = new THREE.Mesh(geo, mat);
+      // ─── Registry ─────────────────────────────────────────────────────────────
+      const interactables = new Map(); // mesh → { name, material, desc }
+      function add(geo, material, [x, y, z] = [0, 0, 0], info = null, rot = null) {
+        const mesh = new THREE.Mesh(geo, material);
         mesh.position.set(x, y, z);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
+        if (rot) mesh.rotation.set(...rot);
+        mesh.castShadow = mesh.receiveShadow = true;
         scene.add(mesh);
-        if (name) interactables.push({ mesh, name, material, desc });
-        return mesh;
-      }
-
-      function cylinder(
-        rt,
-        rb,
-        h,
-        segs,
-        mat,
-        x,
-        y,
-        z,
-        rx = 0,
-        ry = 0,
-        rz = 0,
-        name,
-        material,
-        desc
-      ) {
-        const geo = new THREE.CylinderGeometry(rt, rb, h, segs);
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.set(x, y, z);
-        mesh.rotation.set(rx, ry, rz);
-        mesh.castShadow = true;
-        scene.add(mesh);
-        if (name) interactables.push({ mesh, name, material, desc });
+        if (info) interactables.set(mesh, info);
         return mesh;
       }
 
       // ═══════════════════════════════════════════════════════════════════
       // LAYOUT CONSTANTS — derived bottom-up so foam bottom = battery top
       // ═══════════════════════════════════════════════════════════════════
-      const BX = 2.2,
-        BY_BOT = -1.5,
-        BZ = 1.2,
-        BT = 0.13;
+      const BX = 2.2, BY_BOT = -1.5, BZ = 1.2, BT = 0.13;
+      const foamH = 0.2, topFoamH = 0.14, retBeamH = 0.18, retBeamD = 0.38;
+      const battW = 1.55, battH = 1.1, battD = 1.9;
+      const foamY = BY_BOT + BT + foamH / 2;
+      const battBase = foamY + foamH / 2;
+      const battTop = battBase + battH;
+      const retBeamY = battTop + topFoamH + retBeamH / 2;
+      const BY_TOP = retBeamY + retBeamH / 2 + BT;
+      const FX = BX * 2 - BT * 2, FZ = BZ * 2 - BT * 2;
+      const beamZ = BZ * 0.5; // rear 3/4 of the depth
+      const termZ = -BZ * 0.5; // front 1/4, clear of the beam
+      const b1x = -(battW / 2 + 0.03), b2x = battW / 2 + 0.03, tOff = 0.38;
 
-      // Build stack upward from BY_BOT
-      const _foamBotCenter = BY_BOT + BT + 0.1;
-      const _battBotY = _foamBotCenter + 0.1 + 0.55;
-      const _battTopY_ = _battBotY + 0.55;
-      const _topFoamH = 0.14;
-      const _retBeamH = 0.18;
-      // foam bottom must touch battery top exactly
-      const _topFoamCenter = _battTopY_ + _topFoamH / 2;
-      const _retBeamCenter = _topFoamCenter + _topFoamH / 2 + _retBeamH / 2;
-      const BY_TOP = _retBeamCenter + _retBeamH / 2 + BT;
-
-      const FX = BX * 2 - BT * 2;
-      const FZ = BZ * 2 - BT * 2;
-
-      // ─── HOLLOW CUBE EDGE FRAME (12 beams) ──────────────────────────────
-      // Helper: edge beam
-      function beam(w, h, d, x, y, z, name, desc) {
-        return box(
-          w,
-          h,
-          d,
-          woodMat,
-          x,
-          y,
-          z,
-          name || null,
-          name ? "Wood (2×4 lumber)" : null,
-          desc || null
-        );
-      }
-
-      const frameH = BY_TOP - BY_BOT; // 2.4  (vertical height)
-      const frameW = BX * 2; // 4.4  (left-right span)
-      const frameD = BZ * 2; // 2.4  (front-back span)
-
-      // 4 vertical corner posts
-      beam(
-        BT,
-        frameH,
-        BT,
-        -BX + BT / 2,
-        (BY_BOT + BY_TOP) / 2,
-        BZ - BT / 2,
-        "Corner Post (FL)",
-        "Front-left vertical corner post"
-      );
-      beam(
-        BT,
-        frameH,
-        BT,
-        BX - BT / 2,
-        (BY_BOT + BY_TOP) / 2,
-        BZ - BT / 2,
-        "Corner Post (FR)",
-        "Front-right vertical corner post"
-      );
-      beam(
-        BT,
-        frameH,
-        BT,
-        -BX + BT / 2,
-        (BY_BOT + BY_TOP) / 2,
-        -BZ + BT / 2,
-        "Corner Post (BL)",
-        "Back-left vertical corner post"
-      );
-      beam(
-        BT,
-        frameH,
-        BT,
-        BX - BT / 2,
-        (BY_BOT + BY_TOP) / 2,
-        -BZ + BT / 2,
-        "Corner Post (BR)",
-        "Back-right vertical corner post"
-      );
-
-      // 4 bottom horizontal rails
-      beam(
-        frameW,
-        BT,
-        BT,
-        0,
-        BY_BOT + BT / 2,
-        BZ - BT / 2,
-        "Bottom Rail (Front)",
-        "Bottom front horizontal rail"
-      );
-      beam(
-        frameW,
-        BT,
-        BT,
-        0,
-        BY_BOT + BT / 2,
-        -BZ + BT / 2,
-        "Bottom Rail (Back)",
-        "Bottom back horizontal rail"
-      );
-      beam(
-        BT,
-        BT,
-        frameD,
-        -BX + BT / 2,
-        BY_BOT + BT / 2,
-        0,
-        "Bottom Rail (Left)",
-        "Bottom left horizontal rail"
-      );
-      beam(
-        BT,
-        BT,
-        frameD,
-        BX - BT / 2,
-        BY_BOT + BT / 2,
-        0,
-        "Bottom Rail (Right)",
-        "Bottom right horizontal rail"
-      );
-
-      // 4 top horizontal rails
-      beam(
-        frameW,
-        BT,
-        BT,
-        0,
-        BY_TOP - BT / 2,
-        BZ - BT / 2,
-        "Top Rail (Front)",
-        "Top front horizontal rail"
-      );
-      beam(
-        frameW,
-        BT,
-        BT,
-        0,
-        BY_TOP - BT / 2,
-        -BZ + BT / 2,
-        "Top Rail (Back)",
-        "Top back horizontal rail"
-      );
-      beam(
-        BT,
-        BT,
-        frameD,
-        -BX + BT / 2,
-        BY_TOP - BT / 2,
-        0,
-        "Top Rail (Left)",
-        "Top left horizontal rail"
-      );
-      beam(
-        BT,
-        BT,
-        frameD,
-        BX - BT / 2,
-        BY_TOP - BT / 2,
-        0,
-        "Top Rail (Right)",
-        "Top right horizontal rail"
-      );
-
-      // ─── BOTTOM FOAM (fills interior floor exactly) ─────────────────────
-      const foamBotY = _foamBotCenter;
-      box(
-        FX,
-        0.2,
-        FZ,
-        foamMat,
-        0,
-        foamBotY,
-        0,
-        "Bottom Foam Pad",
-        "EVA Foam",
-        "Closed-cell foam cut precisely to fit the inner floor of the wood frame. Vibration isolation layer under both batteries."
-      );
-
-      // ─── BATTERIES ──────────────────────────────────────────────────────
-      const battW = 1.55,
-        battH = 1.1,
-        battD = 1.9;
-      const battY = _battBotY;
-      const battTopY = _battTopY_;
-
-      const b1x = -(battW / 2 + 0.03);
-      const b2x = battW / 2 + 0.03;
-
-      box(
-        battW,
-        battH,
-        battD,
-        battMat,
-        b1x,
-        battY,
-        0,
-        "Battery #1",
-        "LiFePO₄ Lithium",
-        "100Ah 12V LiFePO₄ cell – left. Wired in parallel with Battery #2."
-      );
-      box(
-        battW + 0.01,
-        0.2,
-        battD + 0.01,
-        battAccent,
-        b1x,
-        battY + 0.28,
-        0,
-        null,
-        null,
-        null
-      );
-
-      box(
-        battW,
-        battH,
-        battD,
-        battMat,
-        b2x,
-        battY,
-        0,
-        "Battery #2",
-        "LiFePO₄ Lithium",
-        "100Ah 12V LiFePO₄ cell – right. Wired in parallel with Battery #1."
-      );
-      box(
-        battW + 0.01,
-        0.2,
-        battD + 0.01,
-        battAccent,
-        b2x,
-        battY + 0.28,
-        0,
-        null,
-        null,
-        null
-      );
-
-      // ─── TERMINALS ──────────────────────────────────────────────────────
-      // Terminals sit at front quarter of the battery top (Z = -BZ*0.5, toward front)
-      const termZ = -BZ * 0.5; // 1/4 position along depth (front side)
-      const termY = battTopY + 0.09;
-      const tOff = 0.38;
-
-      cylinder(
-        0.065,
-        0.065,
-        0.18,
-        10,
-        termMat,
-        b1x - tOff,
-        termY,
-        termZ,
-        0,
-        0,
-        0,
-        "Terminal (+) Bat1",
-        "Brass/Copper",
-        "Positive terminal — Battery #1. Output (+) lead exits here."
-      );
-      cylinder(
-        0.065,
-        0.065,
-        0.18,
-        10,
-        termMat,
-        b1x + tOff,
-        termY,
-        termZ,
-        0,
-        0,
-        0,
-        "Terminal (−) Bat1",
-        "Brass/Copper",
-        "Negative terminal — Battery #1. Bus cable to Bat2 (−)."
-      );
-      cylinder(
-        0.065,
-        0.065,
-        0.18,
-        10,
-        termMat,
-        b2x - tOff,
-        termY,
-        termZ,
-        0,
-        0,
-        0,
-        "Terminal (+) Bat2",
-        "Brass/Copper",
-        "Positive terminal — Battery #2. Bus cable to Bat1 (+)."
-      );
-      cylinder(
-        0.065,
-        0.065,
-        0.18,
-        10,
-        termMat,
-        b2x + tOff,
-        termY,
-        termZ,
-        0,
-        0,
-        0,
-        "Terminal (−) Bat2",
-        "Brass/Copper",
-        "Negative terminal — Battery #2. Output (−) lead exits here."
-      );
-
-      // ─── TOP FOAM BUFFER PADS ───────────────────────────────────────────
-      // Beam sits at rear 3/4 position (Z = +BZ*0.5), foam pads centered under beam
-      const beamZ = +BZ * 0.5; // 3/4 position along depth (rear side)
-      const topFoamH = _topFoamH;
-      const topFoamY = _topFoamCenter;
-      const retBeamD = 0.38;
-      box(
-        retBeamD - 0.02,
-        topFoamH,
-        retBeamD - 0.02,
-        foamMat,
-        b1x,
-        topFoamY,
-        beamZ,
-        "Top Foam Buffer #1",
-        "EVA Foam",
-        "Foam pad under beam at rear 3/4 position. Bottom face sits exactly on Battery #1 top."
-      );
-      box(
-        retBeamD - 0.02,
-        topFoamH,
-        retBeamD - 0.02,
-        foamMat,
-        b2x,
-        topFoamY,
-        beamZ,
-        "Top Foam Buffer #2",
-        "EVA Foam",
-        "Foam pad under beam at rear 3/4 position. Bottom face sits exactly on Battery #2 top."
-      );
-
-      // ─── TOP RETENTION BEAM ─────────────────────────────────────────────
-      const retBeamW = FX;
-      const retBeamH = _retBeamH;
-      const retBeamY = _retBeamCenter;
-      box(
-        retBeamW,
-        retBeamH,
-        retBeamD,
-        woodMat,
-        0,
-        retBeamY,
-        beamZ,
-        "Top Retention Beam",
-        "Wood (2×4 lumber)",
-        "Single 2×4 at rear 3/4 depth, fixed to left/right top rails. Separated from terminals (front 1/4) for clear access. Presses foam pads onto battery tops."
-      );
-
-      // Connector blocks where beam meets left/right top rails
-      box(
-        BT + 0.04,
-        0.12,
-        retBeamD + 0.04,
-        woodMat,
-        -BX + BT / 2,
-        BY_TOP - BT / 2 - 0.02,
-        beamZ,
-        null,
-        null,
-        null
-      );
-      box(
-        BT + 0.04,
-        0.12,
-        retBeamD + 0.04,
-        woodMat,
-        BX - BT / 2,
-        BY_TOP - BT / 2 - 0.02,
-        beamZ,
-        null,
-        null,
-        null
-      );
-
-      // ─── CABLES ─────────────────────────────────────────────────────────
-      function makeCable(
-        points,
-        material,
-        name,
-        mat_label,
-        desc,
-        radius = 0.045
-      ) {
-        const curve = new THREE.CatmullRomCurve3(points);
-        const geo = new THREE.TubeGeometry(curve, 28, radius, 8, false);
-        const mesh = new THREE.Mesh(geo, material);
-        mesh.castShadow = true;
-        scene.add(mesh);
-        if (name) interactables.push({ mesh, name, material: mat_label, desc });
-        return mesh;
-      }
-
-      const cArcY = termY + 0.22;
-      const leftWallX = -(BX + 0.04);
-      const rightWallX = BX + 0.04;
-
-      // ── Bus cable: Bat1(+) → Bat2(+)  [red, arcs between terminals] ─────
-      makeCable(
-        [
-          new THREE.Vector3(b1x - tOff, termY + 0.09, termZ),
-          new THREE.Vector3(b1x - tOff, cArcY, termZ - 0.05),
-          new THREE.Vector3(0.0, cArcY + 0.08, termZ - 0.08),
-          new THREE.Vector3(b2x - tOff, cArcY, termZ - 0.05),
-          new THREE.Vector3(b2x - tOff, termY + 0.09, termZ)
-        ],
-        posWireMat,
-        "Positive Bus Cable",
-        "2 AWG Red",
-        "Connects Bat1(+) → Bat2(+). Parallel bank positive link."
-      );
-
-      // ── Bus cable: Bat1(−) → Bat2(−)  [black, arcs slightly higher] ─────
-      makeCable(
-        [
-          new THREE.Vector3(b1x + tOff, termY + 0.09, termZ),
-          new THREE.Vector3(b1x + tOff, cArcY + 0.12, termZ - 0.05),
-          new THREE.Vector3(0.0, cArcY + 0.2, termZ - 0.08),
-          new THREE.Vector3(b2x + tOff, cArcY + 0.12, termZ - 0.05),
-          new THREE.Vector3(b2x + tOff, termY + 0.09, termZ)
-        ],
-        negWireMat,
-        "Negative Bus Cable",
-        "2 AWG Black",
-        "Connects Bat1(−) → Bat2(−). Parallel bank negative link."
-      );
-
-      // ── Output (+): straight from Bat1(+) terminal → left side wall exit ─
-      makeCable(
-        [
-          new THREE.Vector3(b1x - tOff, termY + 0.09, termZ),
-          new THREE.Vector3(b1x - tOff - 0.15, termY + 0.09, termZ),
-          new THREE.Vector3(b1x - tOff - 0.5, termY + 0.05, termZ),
-          new THREE.Vector3(leftWallX, termY + 0.05, termZ),
-          new THREE.Vector3(leftWallX - 0.45, termY + 0.05, termZ)
-        ],
-        posWireMat,
-        "Output (+) Lead",
-        "4 AWG Red",
-        "Positive output — starts at Bat1(+) terminal, runs horizontally to left side wall and exits."
-      );
-
-      // ── Output (−): straight from Bat2(−) terminal → right side wall exit ─
-      makeCable(
-        [
-          new THREE.Vector3(b2x + tOff, termY + 0.09, termZ),
-          new THREE.Vector3(b2x + tOff + 0.15, termY + 0.09, termZ),
-          new THREE.Vector3(b2x + tOff + 0.5, termY + 0.05, termZ),
-          new THREE.Vector3(rightWallX, termY + 0.05, termZ),
-          new THREE.Vector3(rightWallX + 0.45, termY + 0.05, termZ)
-        ],
-        negWireMat,
-        "Output (−) Lead",
-        "4 AWG Black",
-        "Negative output — starts at Bat2(−) terminal, runs horizontally to right side wall and exits."
-      );
-
-      // ─── Interaction / Raycasting ───────────────────────────────────────────────
-      const raycaster = new THREE.Raycaster();
-      const mouse = new THREE.Vector2();
-      const tooltip = document.getElementById("tooltip");
-
-      function getMeshes() {
-        return interactables.map((i) => i.mesh);
-      }
-
-      window.addEventListener("mousemove", (e) => {
-        mouse.x = (e.clientX / W) * 2 - 1;
-        mouse.y = -(e.clientY / H) * 2 + 1;
-        raycaster.setFromCamera(mouse, camera);
-        const hits = raycaster.intersectObjects(getMeshes());
-        if (hits.length > 0) {
-          const found = interactables.find((i) => i.mesh === hits[0].object);
-          if (found) {
-            document.getElementById("tt-name").textContent = found.name;
-            document.getElementById("tt-mat").textContent =
-              "// " + found.material;
-            document.getElementById("tt-desc").textContent = found.desc;
-            tooltip.style.display = "block";
-            tooltip.style.left = e.clientX + 16 + "px";
-            tooltip.style.top = e.clientY - 10 + "px";
-            return;
-          }
+      // ─── Floor ────────────────────────────────────────────────────────────────
+      // Seamless sweep: the grid fades out before the floor curls up into the backdrop.
+      const FLOOR = 14;
+      const gridTex = kit.drawn(4096, 4096, (g, w) => {
+        const px = w / (FLOOR * 2), c = w / 2;
+        g.fillStyle = "#0d0f12";
+        g.fillRect(0, 0, w, w);
+        const fade = g.createRadialGradient(c, c, px * 3, c, c, px * 11.5);
+        fade.addColorStop(0, "#23503d");
+        fade.addColorStop(1, "rgba(13,15,18,0)");
+        g.fillStyle = fade;
+        for (let k = -FLOOR; k <= FLOOR; k++) {
+          const at = c + k * px, t = k === 0 ? 3.6 : 2;
+          g.fillRect(at - t / 2, 0, t, w);
+          g.fillRect(0, at - t / 2, w, t);
         }
-        tooltip.style.display = "none";
+      }, { tile: 1 });
+      gridTex.repeat.set(1, 1);
+      const disc = new THREE.CircleGeometry(FLOOR, 128).rotateX(-Math.PI / 2);
+      const floor = add(disc, mat({ map: gridTex, roughness: 0.55 }), [0, BY_BOT, 0]);
+      const sweepPts = [[FLOOR, 0], [18, 0]];
+      for (let k = 1; k <= 16; k++) sweepPts.push([18 + 7 * Math.sin((k / 16) * Math.PI / 2), 7 - 7 * Math.cos((k / 16) * Math.PI / 2)]);
+      sweepPts.push([25, 22]);
+      const sweep = add(lathe(sweepPts.reverse(), 128), mat({ color: 0x0d0f12, roughness: 0.55 }), [0, BY_BOT, 0]);
+      sweep.castShadow = false;
+      floor.castShadow = false;
+
+      // ─── Lumber ───────────────────────────────────────────────────────────────
+      // Every stick is cut from its own stretch of board, with end grain on the cut faces.
+      let stick = 0;
+      function lumber(w, h, d, along, pos, info) {
+        const flat = planarUV(roundedBox(w, h, d, 0.012, 3), along, { offset: [stick * 0.73, 0.25 + 0.5 * (stick % 4)] });
+        stick++;
+        const n = flat.attributes.normal, axis = "xyz".indexOf(along), faces = [[], []];
+        for (let i = 0; i < n.count; i += 3) faces[Math.abs(n.getComponent(i, axis) + n.getComponent(i + 1, axis) + n.getComponent(i + 2, axis)) > 2.6 ? 1 : 0].push(i, i + 1, i + 2);
+        faces.forEach((index, j) => {
+          const g = new THREE.BufferGeometry();
+          for (const k of ["position", "normal", "uv"]) {
+            const a = flat.attributes[k], out = new Float32Array(index.length * a.itemSize);
+            index.forEach((v, q) => { for (let c = 0; c < a.itemSize; c++) out[q * a.itemSize + c] = a.getComponent(v, c); });
+            g.setAttribute(k, new THREE.BufferAttribute(out, a.itemSize));
+          }
+          add(g, j ? endMat : woodMat, pos, info);
+        });
+      }
+      const wood = (name, desc) => ({ name, material: "Wood (2×4 lumber)", desc });
+
+      // Countersunk deck screw, facing along `dir`.
+      const headGeo = lathe([[0.018, -0.004], [0.0215, -0.001], [0.0205, 0.002], [0.017, 0.004], [0, 0.004]], 32);
+      function screw(p, dir) {
+        const g = new THREE.Group();
+        g.position.set(...p);
+        g.quaternion.setFromUnitVectors(Y, new THREE.Vector3(...dir));
+        const twist = (p[0] * 37 + p[1] * 53 + p[2] * 71) % 3;
+        const parts = [new THREE.Mesh(headGeo, screwMat)];
+        for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
+          const slot = new THREE.Mesh(new THREE.BoxGeometry(0.0165, 0.0012, 0.0034), recessMat);
+          slot.position.y = 0.0043;
+          slot.rotation.y = a + twist;
+          parts.push(slot);
+        }
+        parts.forEach((m) => ((m.receiveShadow = true), g.add(m)));
+        scene.add(g);
+      }
+
+      const midY = (BY_BOT + BY_TOP) / 2, postH = BY_TOP - BY_BOT - BT * 2;
+      const px = BX - BT / 2, pz = BZ - BT / 2;
+      for (const [sx, sz, tag, words] of [[-1, 1, "FL", "Front-left"], [1, 1, "FR", "Front-right"], [-1, -1, "BL", "Back-left"], [1, -1, "BR", "Back-right"]]) {
+        lumber(BT, postH, BT, "y", [sx * px, midY, sz * pz], wood(`Corner Post (${tag})`, `${words} vertical corner post`));
+        for (const y of [BY_BOT + BT / 2, BY_TOP - BT / 2]) {
+          screw([sx * (px - 0.028), y + 0.024, sz * BZ], [0, 0, sz]);
+          screw([sx * (px + 0.026), y - 0.026, sz * BZ], [0, 0, sz]);
+        }
+        screw([sx * (px + 0.005), BY_TOP, sz * (pz + 0.004)], [0, 1, 0]);
+      }
+      for (const [y, level] of [[BY_BOT + BT / 2, "Bottom"], [BY_TOP - BT / 2, "Top"]]) {
+        const low = level.toLowerCase();
+        lumber(BX * 2, BT, BT, "x", [0, y, pz], wood(`${level} Rail (Front)`, `${level} front horizontal rail`));
+        lumber(BX * 2, BT, BT, "x", [0, y, -pz], wood(`${level} Rail (Back)`, `${level} back horizontal rail`));
+        lumber(BT, BT, FZ, "z", [-px, y, 0], wood(`${level} Rail (Left)`, `${level} left horizontal rail`.replace("bottom", low)));
+        lumber(BT, BT, FZ, "z", [px, y, 0], wood(`${level} Rail (Right)`, `${level} right horizontal rail`));
+      }
+
+      // ─── Foam ─────────────────────────────────────────────────────────────────
+      const foam = (name, desc) => ({ name, material: "EVA Foam", desc });
+      add(planarUV(roundedBox(FX - 0.012, foamH, FZ - 0.012, 0.022, 4)), foamMat, [0, foamY, 0], foam("Bottom Foam Pad", "Closed-cell foam cut precisely to fit the inner floor of the wood frame. Vibration isolation layer under both batteries."));
+      [b1x, b2x].forEach((x, i) =>
+        add(planarUV(roundedBox(retBeamD - 0.02, topFoamH, retBeamD - 0.02, 0.026, 4)), foamMat, [x, battTop + topFoamH / 2, beamZ], foam(`Top Foam Buffer #${i + 1}`, `Foam pad under beam at rear 3/4 position. Bottom face sits exactly on Battery #${i + 1} top.`))
+      );
+
+      // ─── Retention beam and the cleats that hang it from the side rails ────────
+      const beamInfo = wood("Top Retention Beam", "Single 2×4 at rear 3/4 depth, fixed to left/right top rails. Separated from terminals (front 1/4) for clear access. Presses foam pads onto battery tops.");
+      lumber(FX - 0.004, retBeamH, retBeamD, "x", [0, retBeamY, beamZ], beamInfo);
+      for (const s of [-1, 1]) {
+        lumber(BT, retBeamH, retBeamD + 0.04, "z", [s * px, retBeamY, beamZ], wood("Beam Cleat", "Carries the end of the retention beam under the top side rail."));
+        for (const z of [-0.12, 0.12]) screw([s * BX, retBeamY, beamZ + z], [s, 0, 0]);
+      }
+
+      // ─── Batteries ────────────────────────────────────────────────────────────
+      const labelTex = kit.drawn(2048, 1024, (g, w, h) => {
+        const lg = g.createLinearGradient(0, 0, 0, h);
+        lg.addColorStop(0, "#f4f7f9");
+        lg.addColorStop(1, "#dfe6eb");
+        g.fillStyle = lg;
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = "#10294f";
+        g.fillRect(0, 0, w, 212);
+        g.fillStyle = "#2f86ee";
+        g.fillRect(0, 212, w, 16);
+        const text = (s, x, y, font, color, align = "left") => {
+          g.font = font;
+          g.fillStyle = color;
+          g.textAlign = align;
+          g.textBaseline = "alphabetic";
+          g.fillText(s, x, y);
+        };
+        const sans = "'IBM Plex Sans', system-ui, sans-serif", head = "Rajdhani, 'IBM Plex Sans', sans-serif", mono = "'Share Tech Mono', ui-monospace, monospace";
+        text("LiFePO₄", 84, 152, `700 148px ${head}`, "#fff");
+        text("DEEP CYCLE LITHIUM", w - 84, 142, `600 72px ${sans}`, "#a9cdfb", "right");
+        text("12V", 84, 560, `700 330px ${head}`, "#10294f");
+        text("100Ah", 760, 560, `700 330px ${head}`, "#2468c4");
+        g.fillStyle = "#b7c3cd";
+        g.fillRect(84, 640, w - 168, 4);
+        [["CHEMISTRY", "LiFePO₄"], ["NOMINAL", "12V"], ["CAPACITY", "100Ah"], ["BANK", "2 IN PARALLEL"]].forEach(([k, v], i) => {
+          const x = 84 + [0, 440, 800, 1190][i];
+          text(k, x, 740, `400 46px ${mono}`, "#6b7f90");
+          text(v, x, 822, `600 68px ${sans}`, "#10294f");
+        });
+        g.fillStyle = "#c22417";
+        g.fillRect(84, 900, 44, 44);
+        g.fillStyle = "#15171a";
+        g.fillRect(420, 900, 44, 44);
+        text("+  POSITIVE", 146, 938, `600 46px ${sans}`, "#33424f");
+        text("−  NEGATIVE", 482, 938, `600 46px ${sans}`, "#33424f");
+      });
+      await document.fonts.load("700 40px Rajdhani").catch(() => {});
+      const labelMat = mat({ map: labelTex, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.18 });
+
+      const lidH = 0.24, seam = 0.014, bodyH = battH - lidH - seam;
+      const bodyGeo = planarUV(roundedBox(battW, bodyH, battD, 0.045, 6));
+      const lidGeo = planarUV(roundedBox(battW + 0.012, lidH, battD + 0.012, 0.05, 6));
+      const ribGeo = planarUV(roundedBox(0.03, bodyH - 0.2, 0.022, 0.01, 3));
+      [[b1x, 1, "left", 2], [b2x, 2, "right", 1]].forEach(([x, id, side, other]) => {
+        const info = { name: `Battery #${id}`, material: "LiFePO₄ Lithium", desc: `100Ah 12V LiFePO₄ battery – ${side}. Wired in parallel with Battery #${other}.` };
+        add(bodyGeo, caseMat, [x, battBase + bodyH / 2, 0], info);
+        add(roundedBox(battW - 0.03, seam + 0.06, battD - 0.03, 0.03, 4), seamMat, [x, battBase + bodyH + seam / 2, 0], info);
+        add(lidGeo, lidMat, [x, battTop - lidH / 2, 0], info);
+        for (const s of [1, -1]) {
+          const label = add(new THREE.PlaneGeometry(1.16, 0.58), labelMat, [x, battBase + bodyH / 2, s * (battD / 2 + 0.0015)], info, s < 0 ? [0, Math.PI, 0] : null);
+          label.castShadow = false;
+          for (const e of [-1, 1]) for (const k of [0, 1]) add(ribGeo, caseMat, [x + e * (0.635 + k * 0.055), battBase + bodyH / 2, s * (battD / 2 + 0.004)], info);
+        }
+        // Outer end wall: moulded stiffening ribs (the inner one faces the other battery).
+        const out = id === 1 ? -1 : 1;
+        for (let k = -4; k <= 4; k++) add(ribGeo, caseMat, [x + out * (battW / 2 + 0.004), battBase + bodyH / 2, k * 0.19], info, [0, Math.PI / 2, 0]);
+        // Lid screws in counterbores.
+        for (const cx of [-1, 1]) for (const cz of [-1, 1]) screw([x + cx * (battW / 2 - 0.075), battTop + 0.001, cz * (battD / 2 - 0.075)], [0, 1, 0]);
       });
 
-      // ─── Orbit controls (manual) ────────────────────────────────────────────────
-      let isDragging = false,
-        prevX = 0,
-        prevY = 0;
-      let spherical = { theta: 0.6, phi: 0.85, r: 10.5 };
+      // ─── Terminals ────────────────────────────────────────────────────────────
+      const postTop = battTop + 0.12;
+      const ringGeo = lathe([[0.066, 0], [0.128, 0], [0.128, 0.018], [0.12, 0.026], [0.074, 0.026], [0.066, 0.02], [0.066, 0]], 48);
+      const postGeo = lathe([[0, 0], [0.062, 0], [0.062, 0], [0.062, 0.105], [0.062, 0.105], [0.055, 0.12], [0.055, 0.12], [0, 0.12]], 48);
+      const washerGeo = lathe([[0, 0], [0.056, 0], [0.056, 0], [0.056, 0.007], [0.053, 0.01], [0.053, 0.01], [0, 0.01]], 40);
+      const hexGeo = (() => {
+        const s = new THREE.Shape();
+        for (let i = 0; i < 6; i++) s[i ? "lineTo" : "moveTo"](Math.cos((i * Math.PI) / 3) * 0.045, Math.sin((i * Math.PI) / 3) * 0.045);
+        s.closePath();
+        return new THREE.ExtrudeGeometry(s, { depth: 0.028, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.005, bevelSegments: 3 }).rotateX(-Math.PI / 2);
+      })();
+      const markGeo = (plus) => {
+        const s = new THREE.Shape(), a = 0.042, b = 0.0115;
+        (plus ? [[-b, a], [-b, b], [-a, b], [-a, -b], [-b, -b], [-b, -a], [b, -a], [b, -b], [a, -b], [a, b], [b, b], [b, a]] : [[-a, b], [-a, -b], [a, -b], [a, b]]).forEach(([x, y], i) => s[i ? "lineTo" : "moveTo"](x, y));
+        s.closePath();
+        return new THREE.ExtrudeGeometry(s, { depth: 0.006, bevelEnabled: true, bevelSize: 0.002, bevelThickness: 0.002, bevelSegments: 2 }).rotateX(-Math.PI / 2);
+      };
+      const marks = { true: markGeo(true), false: markGeo(false) };
+      const whiteInk = mat({ color: 0xeef3f6, roughness: 0.5 });
+      const terminal = (x, plus, name, desc, lugs) => {
+        const info = { name, material: "Brass/Copper", desc };
+        add(ringGeo, plus ? redPlastic : blackPlastic, [x, battTop, termZ], info);
+        add(postGeo, brassMat, [x, battTop, termZ], info);
+        const y = postTop + lugs * 0.018;
+        add(washerGeo, steelMat, [x, y, termZ], info);
+        add(hexGeo, steelMat, [x, y + 0.014, termZ], info, [0, x * 1.7, 0]);
+        // Polarity moulded into the lid, on the side the cables leave clear.
+        add(marks[plus], whiteInk, [x + (plus ? 0.2 : -0.2), battTop + 0.001, termZ + (plus ? -0.12 : 0.14)], info);
+      };
+      terminal(b1x - tOff, true, "Terminal (+) Bat1", "Positive terminal — Battery #1. Output (+) lead exits here.", 2);
+      terminal(b1x + tOff, false, "Terminal (−) Bat1", "Negative terminal — Battery #1. Bus cable to Bat2 (−).", 1);
+      terminal(b2x - tOff, true, "Terminal (+) Bat2", "Positive terminal — Battery #2. Bus cable to Bat1 (+).", 1);
+      terminal(b2x + tOff, false, "Terminal (−) Bat2", "Negative terminal — Battery #2. Output (−) lead exits here.", 2);
 
+      // ─── Cables ───────────────────────────────────────────────────────────────
+      const WALL = BX + 0.04;
+      // Crimped ring lug at (x, y, termZ): palm on the stud, barrel and heat-shrink along `dir`.
+      function lug(x, y, dir, r, shrink, info) {
+        const g = new THREE.Group();
+        g.position.set(x, y, termZ);
+        g.rotation.y = Math.atan2(-dir[1], dir[0]);
+        const s = new THREE.Shape();
+        s.absarc(0, 0, 0.06, 0.62, Math.PI * 2 - 0.62, false);
+        s.lineTo(0.1, -r * 0.92);
+        s.lineTo(0.1, r * 0.92);
+        s.closePath();
+        const palm = new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelSize: 0.0025, bevelThickness: 0.0025, bevelSegments: 2, curveSegments: 32 }).rotateX(-Math.PI / 2);
+        const along = (geo) => geo.rotateZ(-Math.PI / 2);
+        const barrel = along(lathe([[r * 0.35, 0.082], [r * 0.95, 0.1], [r * 1.02, 0.112], [r * 1.02, 0.135], [r * 0.9, 0.142], [r * 0.9, 0.158], [r * 1.02, 0.165], [r * 1.02, 0.2]], 32));
+        const boot = along(lathe([[r * 1.04, 0.176], [r * 1.12, 0.18], [r * 1.13, 0.26], [r * 1.1, 0.3], [r * 1.02, 0.306]], 32));
+        for (const [geo, m, lift] of [[palm, tinMat, 0.0025], [barrel, tinMat, r * 0.75], [boot, shrink, r * 0.75]]) {
+          const mesh = new THREE.Mesh(geo, m);
+          mesh.position.y = lift;
+          mesh.castShadow = mesh.receiveShadow = true;
+          g.add(mesh);
+          interactables.set(mesh, info);
+        }
+        scene.add(g);
+        return new THREE.Vector3(x + dir[0] * 0.19, y + r * 0.75, termZ + dir[1] * 0.19);
+      }
+      function cable(points, r, material, info) {
+        const geo = tube(points, r, { bend: 0.24, step: 0.02, sides: 28 });
+        const { curve, length } = (() => { const c = geo.parameters.path; return { curve: c, length: c.getLength() }; })();
+        const uv = geo.attributes.uv, reps = Math.max(1, Math.round(length / (2 * Math.PI * r * 8)));
+        for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * reps);
+        add(geo, material, [0, 0, 0], info);
+        return curve;
+      }
+      const cableInfo = (name, material, desc) => ({ name, material, desc });
+      const R2 = 0.045, R4 = 0.037;
+
+      const posBus = cableInfo("Positive Bus Cable", "2 AWG Red", "Connects Bat1(+) → Bat2(+). Parallel bank positive link.");
+      const pA = lug(b1x - tOff, postTop, [0, 1], R2, redPlastic, posBus), pB = lug(b2x - tOff, postTop, [0, 1], R2, redPlastic, posBus);
+      const zp = termZ + 0.52, yp = battTop + R2 + 0.004;
+      cable([pA, [pA.x, pA.y, pA.z + 0.14], [pA.x, yp, zp - 0.05], [pA.x + 0.2, yp, zp], [pB.x - 0.2, yp, zp], [pB.x, yp, zp - 0.05], [pB.x, pB.y, pB.z + 0.14], pB], R2, posBusMat, posBus);
+
+      const negBus = cableInfo("Negative Bus Cable", "2 AWG Black", "Connects Bat1(−) → Bat2(−). Parallel bank negative link.");
+      const D = Math.SQRT1_2;
+      const nA = lug(b1x + tOff, postTop, [D, -D], R2, blackPlastic, negBus), nB = lug(b2x + tOff, postTop, [-D, -D], R2, blackPlastic, negBus);
+      const zn = termZ - 0.36, zp0 = nA.z - zn;
+      cable([nA, [nA.x + zp0, nA.y, zn], [nB.x - zp0, nB.y, zn], nB], R2, negBusMat, negBus);
+
+      function output(x, s, material, shrink, info) {
+        const start = lug(x, postTop + 0.018, [s, 0], R4, shrink, info), y = battTop + 0.16, end = s * (WALL + 0.45);
+        cable([start, [s * (BX - 0.42), start.y, termZ], [s * (BX - 0.24), y, termZ], [end, y, termZ]], R4, material, info);
+        // Stripped tail: bare strands ready for the next lug.
+        for (let i = 0; i < 19; i++) {
+          const ring = i === 0 ? 0 : i < 7 ? 1 : 2, a = ring === 1 ? (i * Math.PI) / 3 : ((i - 7) * Math.PI) / 6, rr = ring * 0.0122;
+          add(new THREE.CapsuleGeometry(0.0062, 0.11, 3, 8), copperMat, [end + s * 0.045, y + Math.sin(a) * rr, termZ + Math.cos(a) * rr], info, [0, 0, Math.PI / 2]);
+        }
+      }
+      output(b1x - tOff, -1, posOutMat, redPlastic, cableInfo("Output (+) Lead", "4 AWG Red", "Positive output — starts at Bat1(+) terminal, runs horizontally to left side wall and exits."));
+      output(b2x + tOff, 1, negOutMat, blackPlastic, cableInfo("Output (−) Lead", "4 AWG Black", "Negative output — starts at Bat2(−) terminal, runs horizontally to right side wall and exits."));
+
+      // ─── Inspect on hover ─────────────────────────────────────────────────────
+      const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
+      const tooltip = document.getElementById("tooltip"), canvas = renderer.domElement;
+      const targets = [...interactables.keys()];
+      function inspect(x, y) {
+        ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1);
+        raycaster.setFromCamera(ndc, camera);
+        const hit = raycaster.intersectObjects(targets, false)[0];
+        if (!hit) return (tooltip.style.display = "none");
+        const info = interactables.get(hit.object);
+        document.getElementById("tt-name").textContent = info.name;
+        document.getElementById("tt-mat").textContent = "// " + info.material;
+        document.getElementById("tt-desc").textContent = info.desc;
+        tooltip.style.display = "block";
+        tooltip.style.left = Math.min(x + 16, innerWidth - tooltip.offsetWidth - 8) + "px";
+        tooltip.style.top = Math.min(y - 10, innerHeight - tooltip.offsetHeight - 8) + "px";
+      }
+
+      // ─── Orbit ────────────────────────────────────────────────────────────────
+      const orbit = { theta: 0.6, phi: 0.95, r: 8.6 * Math.max(1, Math.min(1.9, 1.15 / camera.aspect)) };
+      let autoRotate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
       function updateCamera() {
-        camera.position.x =
-          spherical.r * Math.sin(spherical.phi) * Math.sin(spherical.theta);
-        camera.position.y = spherical.r * Math.cos(spherical.phi);
-        camera.position.z =
-          spherical.r * Math.sin(spherical.phi) * Math.cos(spherical.theta);
-        camera.lookAt(0, 0.2, 0);
+        orbit.phi = Math.max(0.2, Math.min(1.5, orbit.phi)); // stay above the floor
+        orbit.r = Math.max(3.2, Math.min(18, orbit.r));
+        camera.position.setFromSphericalCoords(orbit.r, orbit.phi, orbit.theta);
+        camera.lookAt(0, -0.35, 0);
       }
       updateCamera();
 
-      renderer.domElement.addEventListener("mousedown", (e) => {
-        isDragging = true;
-        prevX = e.clientX;
-        prevY = e.clientY;
+      const pointers = new Map();
+      let pinch = 0;
+      const spread = () => {
+        const [a, b] = [...pointers.values()];
+        return Math.hypot(a.x - b.x, a.y - b.y);
+      };
+      canvas.addEventListener("pointerdown", (e) => {
+        canvas.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        autoRotate = false;
+        if (pointers.size === 2) pinch = spread();
       });
-      window.addEventListener("mouseup", () => (isDragging = false));
-      window.addEventListener("mousemove", (e) => {
-        if (!isDragging) return;
-        const dx = (e.clientX - prevX) * 0.008,
-          dy = (e.clientY - prevY) * 0.008;
-        spherical.theta -= dx;
-        spherical.phi = Math.max(
-          0.2,
-          Math.min(Math.PI * 0.75, spherical.phi + dy)
-        );
-        prevX = e.clientX;
-        prevY = e.clientY;
+      canvas.addEventListener("pointermove", (e) => {
+        const p = pointers.get(e.pointerId);
+        if (!p) return e.pointerType === "mouse" && inspect(e.clientX, e.clientY);
+        const dx = e.clientX - p.x, dy = e.clientY - p.y;
+        p.x = e.clientX;
+        p.y = e.clientY;
+        tooltip.style.display = "none";
+        if (pointers.size === 2) {
+          const now = spread();
+          orbit.r *= pinch / Math.max(1, now);
+          pinch = now;
+        } else {
+          orbit.theta -= dx * 0.008;
+          orbit.phi += dy * 0.008;
+        }
         updateCamera();
       });
-      window.addEventListener(
-        "wheel",
-        (e) => {
-          spherical.r = Math.max(
-            4,
-            Math.min(18, spherical.r + e.deltaY * 0.015)
-          );
-          updateCamera();
-        },
-        { passive: true }
-      );
+      const release = (e) => {
+        pointers.delete(e.pointerId);
+        if (e.pointerType === "touch" && e.type === "pointerup") inspect(e.clientX, e.clientY);
+      };
+      canvas.addEventListener("pointerup", release);
+      canvas.addEventListener("pointercancel", release);
+      canvas.addEventListener("pointerleave", () => (tooltip.style.display = "none"));
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        autoRotate = false;
+        orbit.r += e.deltaY * 0.012;
+        updateCamera();
+      }, { passive: false });
+      document.getElementById("stat-render").addEventListener("click", (e) => kit.setTracing(e.currentTarget.getAttribute("aria-pressed") !== "true"));
 
-      // Touch support
-      let lastTouchX = 0,
-        lastTouchY = 0,
-        lastPinchDist = 0;
-      renderer.domElement.addEventListener(
-        "touchstart",
-        (e) => {
-          if (e.touches.length === 1) {
-            lastTouchX = e.touches[0].clientX;
-            lastTouchY = e.touches[0].clientY;
-          }
-          if (e.touches.length === 2) {
-            const dx = e.touches[0].clientX - e.touches[1].clientX;
-            const dy = e.touches[0].clientY - e.touches[1].clientY;
-            lastPinchDist = Math.sqrt(dx * dx + dy * dy);
-          }
-        },
-        { passive: true }
-      );
-      renderer.domElement.addEventListener(
-        "touchmove",
-        (e) => {
-          if (e.touches.length === 1) {
-            const dx = (e.touches[0].clientX - lastTouchX) * 0.01;
-            const dy = (e.touches[0].clientY - lastTouchY) * 0.01;
-            spherical.theta -= dx;
-            spherical.phi = Math.max(
-              0.2,
-              Math.min(Math.PI * 0.75, spherical.phi + dy)
-            );
-            lastTouchX = e.touches[0].clientX;
-            lastTouchY = e.touches[0].clientY;
-            updateCamera();
-          }
-          if (e.touches.length === 2) {
-            const dx = e.touches[0].clientX - e.touches[1].clientX;
-            const dy = e.touches[0].clientY - e.touches[1].clientY;
-            const dist = Math.sqrt(dx * dx + dy * dy);
-            spherical.r = Math.max(
-              4,
-              Math.min(18, spherical.r - (dist - lastPinchDist) * 0.03)
-            );
-            lastPinchDist = dist;
-            updateCamera();
-          }
-        },
-        { passive: true }
-      );
-
-      // ─── Resize ─────────────────────────────────────────────────────────────────
-      window.addEventListener("resize", () => {
-        const w = window.innerWidth,
-          h = window.innerHeight;
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
-      });
-
-      // ─── Auto-rotate ────────────────────────────────────────────────────────────
-      let autoRotate = true;
-      renderer.domElement.addEventListener(
-        "mousedown",
-        () => (autoRotate = false)
-      );
-      renderer.domElement.addEventListener(
-        "touchstart",
-        () => (autoRotate = false),
-        { passive: true }
-      );
-
-      // ─── Render loop ────────────────────────────────────────────────────────────
-      const clock = new THREE.Clock();
-      function animate() {
-        requestAnimationFrame(animate);
-        const t = clock.getElapsedTime();
+      // ─── Render loop ──────────────────────────────────────────────────────────
+      let last = performance.now();
+      renderer.setAnimationLoop(() => {
+        const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
         if (autoRotate) {
-          spherical.theta = 0.6 + t * 0.18;
+          orbit.theta += dt * 0.18;
           updateCamera();
         }
-        // Subtle cable pulse via emissive
-        posWireMat.emissive = new THREE.Color(0.18, 0.01, 0.01);
-        posWireMat.emissiveIntensity = 0.5 + 0.35 * Math.sin(t * 2.0);
-        negWireMat.emissive = new THREE.Color(0.02, 0.02, 0.06);
-        negWireMat.emissiveIntensity = 0.2;
-        battAccent.emissive = new THREE.Color(0.02, 0.06, 0.22);
-        battAccent.emissiveIntensity = 0.3 + 0.2 * Math.sin(t * 0.8);
-        renderer.render(scene, camera);
-      }
-      animate();
+        kit.frame();
+      });
+      document.body.classList.add("ready");
+      document.getElementById("loading").textContent = "";
+      window.diagram = { kit, orbit, updateCamera, stop: () => (autoRotate = false) };
     </script>
   </body>
 </html>

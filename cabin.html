@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Airstream Cabin — 3D Walkthrough</title>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=Share+Tech+Mono&amp;family=Rajdhani:wght@500;700&amp;display=swap" media="print" onload="this.media = 'all'" />
     <style>
-      @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Share+Tech+Mono&family=Rajdhani:wght@500;700&display=swap");
-
       * {
         margin: 0;
         padding: 0;
@@ -37,7 +37,12 @@
         position: absolute;
         inset: 0;
         pointer-events: none;
-        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+        text-shadow: 0 0 2px rgba(0, 0, 0, 0.9), 0 1px 6px rgba(0, 0, 0, 0.75);
+        background:
+          radial-gradient(ellipse 520px 280px at 0 0, rgba(4, 6, 9, 0.8), transparent),
+          radial-gradient(ellipse 340px 420px at 100% 0, rgba(4, 6, 9, 0.8), transparent),
+          radial-gradient(ellipse 520px 380px at 0 100%, rgba(4, 6, 9, 0.8), transparent),
+          radial-gradient(ellipse 420px 280px at 100% 100%, rgba(4, 6, 9, 0.8), transparent);
       }
 
       .title-block {
@@ -64,7 +69,7 @@
       .title-block .sub {
         font-family: "Share Tech Mono", monospace;
         font-size: 12px;
-        color: #5a8a7a;
+        color: #a9c8bb;
         margin-top: 6px;
         letter-spacing: 0.1em;
       }
@@ -82,7 +87,7 @@
       .stats-panel .stat-label {
         font-family: "Share Tech Mono", monospace;
         font-size: 12px;
-        color: #6e8f80;
+        color: #a9c8bb;
         letter-spacing: 0.1em;
         text-transform: uppercase;
       }
@@ -129,6 +134,7 @@
         cursor: pointer;
         transition: border-color 0.2s, color 0.2s;
       }
+      .nav button:disabled { opacity: 0.45; cursor: default; }
       .nav button:hover,
       .nav button:focus-visible {
         border-color: #3af0a0;
@@ -150,7 +156,7 @@
       .nav .note {
         font-family: "Share Tech Mono", monospace;
         font-size: 12px;
-        color: #61856d;
+        color: #a9c8bb;
         letter-spacing: 0.05em;
         line-height: 1.5;
       }
@@ -164,25 +170,57 @@
       }
       .controls-hint p {
         font-size: 0.875rem;
-        color: #6e8f80;
+        color: #a9c8bb;
         line-height: 1.9;
       }
       .controls-hint span {
         color: #3af0a0;
       }
 
-      /* Scanline overlay */
-      .scanlines {
+      /* Render readout, also the path-tracing toggle */
+      .render-toggle {
+        display: block;
+        margin: 0 0 0 auto;
+        padding: 0;
+        background: none;
+        border: 0;
+        text-align: right;
+        pointer-events: auto;
+        cursor: pointer;
+      }
+      .render-toggle:disabled { cursor: default; }
+      .render-toggle:focus-visible { outline: 1px solid #3af0a0; outline-offset: 6px; }
+      .render-toggle > span { display: block; }
+      .render-toggle .stat-detail {
+        font-family: "Share Tech Mono", monospace;
+        font-size: 12px;
+        color: #8fb5a4;
+        letter-spacing: 0.08em;
+        margin-top: 2px;
+      }
+      .render-toggle:not(:disabled):hover .stat-detail { color: #3af0a0; }
+
+      #canvas-container canvas {
+        touch-action: none;
+        opacity: 0;
+        transition: opacity 0.6s;
+      }
+      .ready #canvas-container canvas { opacity: 1; }
+
+      #loading {
         position: absolute;
         inset: 0;
-        background: repeating-linear-gradient(
-          to bottom,
-          transparent 0px,
-          transparent 3px,
-          rgba(0, 0, 0, 0.04) 3px,
-          rgba(0, 0, 0, 0.04) 4px
-        );
+        display: grid;
+        place-content: center;
+        font-family: "Share Tech Mono", monospace;
+        font-size: 12px;
+        letter-spacing: 0.2em;
+        text-align: center;
+        color: #a9c8bb;
+        pointer-events: none;
+        transition: opacity 0.4s;
       }
+      .ready #loading { opacity: 0; }
 
       /* Corner decorations */
       .corner {
@@ -248,6 +286,7 @@
       }
 
       @media (max-width: 720px) {
+        .hud { background: linear-gradient(rgba(4, 6, 9, 0.6), transparent 22%, transparent 66%, rgba(4, 6, 9, 0.65)); }
         .title-block { top: 20px; left: 20px; }
         .title-block h2 { font-size: 22px; }
         .stats-panel { display: none; }
@@ -269,9 +308,9 @@
 </head>
   <body>
     <div id="canvas-container"></div>
+    <div id="loading" role="status">LOADING SCENE</div>
 
     <div class="hud">
-      <div class="scanlines"></div>
       <div class="corner tl"></div>
       <div class="corner tr"></div>
       <div class="corner bl"></div>
@@ -297,6 +336,11 @@
           <div class="stat-label">From Rear Wall</div>
           <div class="stat-value" id="stat-pos">—</div>
         </div>
+        <button class="render-toggle" id="stat-render" title="Toggle path tracing" disabled>
+          <span class="stat-label">Render</span>
+          <span class="stat-value">LOADING</span>
+          <span class="stat-detail">&nbsp;</span>
+        </button>
       </div>
 
       <div class="nav" id="nav">
@@ -338,8 +382,33 @@
       <div class="tt-action" id="tt-action"></div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.min.js",
+          "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.min.js",
+          "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.min.js",
+          "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js",
+          "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.nodes.js": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.nodes.min.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+          "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+          "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/src/index.js",
+          "three-mesh-bvh/webgpu": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/src/webgpu/index.js",
+          "three-mesh-bvh/worker": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/src/workers/index.js",
+          "three-gpu-pathtracer/webgpu": "https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.31/src/webgpu/index.js",
+          "oidn-webgpu": "https://cdn.jsdelivr.net/npm/oidn-webgpu@0.7.1/dist/oidn.js"
+        }
+      }
+    </script>
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js" />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.nodes.min.js" />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.min.js" />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.min.js" />
+    <script src="render-kit.js"></script>
+    <script src="assets/cabin-materials.js"></script>
+    <script src="assets/campsite-sky.js"></script>
     <script>
+      (async () => {
       // ═══════════════════════════════════════════════════════════════════
       // LAYOUT — everything in inches.
       // Origin: centre of the cabin floor. +x toward the hitch (front),
@@ -378,290 +447,311 @@
         { id: "well-street", kind: "well", side: "street", x0: -50, x1: 24, y0: -9, y1: 4 }
       ];
 
-      // ─── Scene Setup ───────────────────────────────────────────────────────────
-      const renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.0;
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      document.getElementById("canvas-container").appendChild(renderer.domElement);
+      const loading = (text) => {
+        document.getElementById("loading").textContent = text;
+        return new Promise((r) => setTimeout(r, 30)); // let it paint
+      };
+      const probeModule = import("three/addons/lighting/LightProbeGrid.js"), bvhModule = import("three-mesh-bvh");
 
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x0a0c10);
-      scene.fog = new THREE.Fog(0x0a0c10, 900, 2600);
+      // ─── Renderer ──────────────────────────────────────────────────────────────
+      const kit = await RenderKit.start({
+        container: document.getElementById("canvas-container"),
+        near: 1,
+        far: 14000,
+        samples: 128,
+        gi: { radius: 14, thickness: 2, intensity: 3, ao: 0.9 },
+        bloom: 0.08,
+        onStatus: RenderKit.bindStatus(document.getElementById("stat-render"))
+      });
+      const { THREE, TSL, scene, camera, renderer, roundedBox, planarUV, lathe, tube } = kit;
+      camera.rotation.order = "YXZ";
+      const V3 = THREE.Vector3;
 
       function seeded(seed) {
         return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
       }
-
-      const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 6000);
-      camera.rotation.order = "YXZ";
-
-      // Outdoor environment (sky, tree line, gravel) so the aluminium reflects a scene the
-      // way the real shell does. Only used for reflections — the page background stays dark.
-      (function buildEnvironment() {
-        // Drawn at 2048×1024 so mirror-like aluminium shows crisp reflections.
-        const W = 2048, H = 1024, HZ = H / 2;
-        const c = document.createElement("canvas");
-        c.width = W;
-        c.height = H;
-        const g = c.getContext("2d");
-        const rnd = seeded(41);
-        const sky = g.createLinearGradient(0, 0, 0, HZ);
-        sky.addColorStop(0, "#5a8dd0");
-        sky.addColorStop(0.7, "#bcd3ea");
-        sky.addColorStop(1, "#eef3f6");
-        g.fillStyle = sky;
-        g.fillRect(0, 0, W, HZ);
-        for (let i = 0; i < 26; i++) {
-          g.fillStyle = `rgba(255,255,255,${0.35 + rnd() * 0.4})`;
-          g.beginPath();
-          g.ellipse(rnd() * W, 60 + rnd() * 300, 60 + rnd() * 180, 14 + rnd() * 30, 0, 0, Math.PI * 2);
-          g.fill();
-        }
-        const sun = g.createRadialGradient(600, 140, 0, 600, 140, 110);
-        sun.addColorStop(0, "rgba(255,255,248,1)");
-        sun.addColorStop(1, "rgba(255,255,248,0)");
-        g.fillStyle = sun;
-        g.fillRect(450, 0, 300, 300);
-        // Tree line: trunks, then layered canopy with lit and shaded clumps.
-        for (let i = 0; i < 120; i++) {
-          const x = rnd() * W;
-          g.fillStyle = "#2a2622";
-          g.fillRect(x, HZ - 90 - rnd() * 40, 4 + rnd() * 5, 90 + rnd() * 40);
-        }
-        for (let layer = 0; layer < 3; layer++) {
-          for (let i = 0; i < 520; i++) {
-            const x = rnd() * W, h = 30 + rnd() * (90 + layer * 30);
-            const shade = ["#26302a", "#313d33", "#3d4a3e", "#4a5848", "#1f2822"][Math.floor(rnd() * 5)];
-            g.fillStyle = shade;
-            g.beginPath();
-            g.ellipse(x, HZ - 40 - h * 0.6 + layer * 18, 16 + rnd() * 34, h * 0.5, 0, 0, Math.PI * 2);
-            g.fill();
-          }
-        }
-        const ground = g.createLinearGradient(0, HZ, 0, H);
-        ground.addColorStop(0, "#8c877e");
-        ground.addColorStop(0.4, "#6f6b64");
-        ground.addColorStop(1, "#3a3935");
-        g.fillStyle = ground;
-        g.fillRect(0, HZ, W, H - HZ);
-        for (let i = 0; i < 16000; i++) {
-          const v = Math.floor(rnd() * 255);
-          g.fillStyle = `rgba(${v},${v},${v},0.18)`;
-          g.fillRect(rnd() * W, HZ + rnd() * (H - HZ), 2 + rnd() * 2, 2);
-        }
-        const tex = new THREE.CanvasTexture(c);
-        tex.mapping = THREE.EquirectangularReflectionMapping;
-        const pmrem = new THREE.PMREMGenerator(renderer);
-        scene.environment = pmrem.fromEquirectangular(tex).texture;
-        pmrem.dispose();
-        tex.dispose();
+      // Smooth value noise, for cloth, ragged edges and panel waviness.
+      const lattice = (() => {
+        const r = seeded(99), t = Float32Array.from({ length: 4096 }, r);
+        return (x, y) => t[((x & 63) << 6) | (y & 63)];
       })();
-
-      // ─── Lights ────────────────────────────────────────────────────────────────
-      scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x202428, 0.4));
-      scene.add(new THREE.AmbientLight(0xfff6ea, 0.22)); // lifts the cabin ceiling, which the sky can't reach
-      const keyLight = new THREE.DirectionalLight(0xfff4e6, 0.7);
-      keyLight.position.set(300, 500, 400);
-      keyLight.castShadow = true;
-      keyLight.shadow.mapSize.set(2048, 2048);
-      Object.assign(keyLight.shadow.camera, { left: -320, right: 320, top: 320, bottom: -320, near: 100, far: 1400 });
-      keyLight.shadow.bias = -0.0005;
-      scene.add(keyLight);
-      const fillLight = new THREE.DirectionalLight(0x3af0a0, 0.18);
-      fillLight.position.set(-400, 200, -300);
-      scene.add(fillLight);
-      [
-        [0, 72, 8],
-        [72, 72, 0],
-        [-85, 70, 0],
-        [-8, 70, -24]
-      ].forEach(([x, y, z]) => {
-        const p = new THREE.PointLight(0xfff1dc, 0.28, 240, 1.6);
-        p.position.set(x, y, z);
-        scene.add(p);
-      });
-
-      // ─── Ground ────────────────────────────────────────────────────────────────
-      const gridHelper = new THREE.GridHelper(1600, 64, 0x1a3a2a, 0x111820);
-      gridHelper.position.y = L.groundY;
-      scene.add(gridHelper);
-
-      (function shadowCatcher() {
-        const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.ShadowMaterial({ opacity: 0.35 }));
-        ground.rotation.x = -Math.PI / 2;
-        ground.position.y = L.groundY + 0.1;
-        ground.receiveShadow = true;
-        scene.add(ground);
-      })();
-
-      (function groundShadow() {
-        const c = document.createElement("canvas");
-        c.width = c.height = 256;
-        const g = c.getContext("2d");
-        const grad = g.createRadialGradient(128, 128, 10, 128, 128, 128);
-        grad.addColorStop(0, "rgba(0,0,0,0.7)");
-        grad.addColorStop(1, "rgba(0,0,0,0)");
-        g.fillStyle = grad;
-        g.fillRect(0, 0, 256, 256);
-        const m = new THREE.Mesh(
-          new THREE.PlaneGeometry(380, 150),
-          new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })
-        );
-        m.rotation.x = -Math.PI / 2;
-        m.position.y = L.groundY + 0.2;
-        scene.add(m);
-      })();
-
-      // ─── Textures ──────────────────────────────────────────────────────────────
-
-      function canvasTexture(draw, repeatInches) {
-        const c = document.createElement("canvas");
-        c.width = c.height = 512;
-        draw(c.getContext("2d"));
-        const tex = new THREE.CanvasTexture(c);
-        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(1 / repeatInches, 1 / repeatInches);
-        tex.anisotropy = 4;
-        return tex;
+      function noise2(x, y) {
+        const xi = Math.floor(x), yi = Math.floor(y), s = (t) => t * t * (3 - 2 * t), u = s(x - xi), v = s(y - yi);
+        const mix = (a, b, t) => a + (b - a) * t;
+        return mix(mix(lattice(xi, yi), lattice(xi + 1, yi), u), mix(lattice(xi, yi + 1), lattice(xi + 1, yi + 1), u), v) * 2 - 1;
       }
 
-      const plankTex = canvasTexture((g) => {
-        const rnd = seeded(7);
-        const tones = ["#a98a66", "#b39572", "#9d7f5c", "#ae8f6b", "#a4835f", "#b69a78"];
-        const rows = 8, h = 512 / rows;
-        for (let r = 0; r < rows; r++) {
-          let x = -rnd() * 300;
-          while (x < 512) {
-            const w = 220 + rnd() * 200;
-            g.fillStyle = tones[Math.floor(rnd() * tones.length)];
-            g.fillRect(x, r * h, w, h);
-            g.strokeStyle = "rgba(50,35,20,0.10)";
-            for (let k = 0; k < 6; k++) {
-              const yy = r * h + rnd() * h;
-              g.beginPath();
-              g.moveTo(x, yy);
-              g.bezierCurveTo(x + w / 3, yy + 3, x + (2 * w) / 3, yy - 3, x + w, yy);
-              g.stroke();
-            }
-            g.fillStyle = "rgba(40,28,16,0.45)";
-            g.fillRect(x, r * h, 2, h);
-            x += w;
-          }
-          g.fillStyle = "rgba(40,28,16,0.35)";
-          g.fillRect(0, r * h, 512, 2);
-        }
-      }, 48);
+      // ─── Sky + sun ─────────────────────────────────────────────────────────────
+      // Photographed campsite sky. Its sun was measured, removed from the picture and put
+      // back as a directional light, so sunlight casts real shadows at the right strength.
+      await loading("BUILDING CABIN");
+      const sky = await kit.sky();
+      scene.environment = sky.texture;
 
-      const laminateTex = canvasTexture((g) => {
-        const rnd = seeded(11);
-        g.fillStyle = "#c39663";
-        g.fillRect(0, 0, 512, 512);
-        for (let i = 0; i < 260; i++) {
-          const x = rnd() * 512;
-          g.strokeStyle = `rgba(${150 + rnd() * 30},${110 + rnd() * 25},${70 + rnd() * 20},${0.05 + rnd() * 0.08})`;
-          g.lineWidth = 0.5 + rnd() * 1.5;
-          g.beginPath();
-          g.moveTo(x, 0);
-          g.bezierCurveTo(x + rnd() * 20 - 10, 170, x + rnd() * 20 - 10, 340, x + rnd() * 10 - 5, 512);
-          g.stroke();
+      // Seen directly, the photo is wrapped on a dome that meets the ground where its trees do,
+      // so they stand up and shift with the camera instead of smearing across the field.
+      const EYE = 63; // height of the camera that shot the sky, inches
+      const DOME_R = 950;
+      const domeAt = (from, dir) => {
+        const o = from.sub(TSL.vec3(0, L.groundY + EYE, 0)), b = o.dot(dir), h = b.mul(b).sub(o.dot(o)).add(DOME_R ** 2);
+        const d = o.add(dir.mul(h.max(0).sqrt().sub(b))).normalize();
+        return TSL.texture(sky.texture, TSL.equirectUV(TSL.select(h.greaterThan(0), d, dir))).level(0);
+      };
+      scene.backgroundNode = domeAt(TSL.cameraPosition, TSL.normalWorldGeometry);
+      // The path tracer only takes a panorama, so it gets one redrawn for each still view.
+      const panorama = new THREE.RenderTarget(4096, 2048, { type: THREE.HalfFloatType, depthBuffer: false });
+      const drawPanorama = (() => {
+        const eye = TSL.uniform(new V3()), quad = new THREE.QuadMesh(new THREE.NodeMaterial());
+        const p = TSL.screenCoordinate.xy.div(TSL.vec2(4096, 2048)).sub(0.5).mul(TSL.vec2(2 * Math.PI, Math.PI));
+        quad.material.fragmentNode = domeAt(eye, TSL.vec3(p.y.cos().mul(p.x.cos()), p.y.sin(), p.y.cos().mul(p.x.sin())));
+        return () => {
+          eye.value.copy(camera.position);
+          renderer.setRenderTarget(panorama);
+          quad.render(renderer);
+          renderer.setRenderTarget(null);
+        };
+      })();
+      scene.background = panorama.texture;
+      kit.hooks.beforeTrace.push(drawPanorama);
+      kit.hooks.beforeView.push(() => {
+        drawPanorama();
+        kit.tracer.updateEnvironment();
+      });
+      const SUN = { azimuth: 0.6005 * 2 * Math.PI - Math.PI, elevation: Math.PI / 2 - 0.21045 * Math.PI };
+      const sunDir = new V3(Math.cos(SUN.elevation) * Math.cos(SUN.azimuth), Math.sin(SUN.elevation), Math.cos(SUN.elevation) * Math.sin(SUN.azimuth));
+      const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.985, 0.94), 5.1);
+      sun.position.copy(sunDir).multiplyScalar(600);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(4096, 4096);
+      Object.assign(sun.shadow.camera, { left: -250, right: 250, top: 200, bottom: -200, near: 100, far: 1100 });
+      sun.shadow.bias = -0.0004;
+      sun.shadow.normalBias = 0.25;
+      sun.shadow.radius = 2.5;
+      scene.add(sun);
+
+      // ─── Reflection probes for the real-time view ──────────────────────────────
+      // Outside: the camp with the trailer hidden. Inside: the lit cabin itself. The path
+      // tracer ignores both and traces the actual scene.
+      const probe = (size) => {
+        const rt = new THREE.CubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: false });
+        return { rt, camera: new THREE.CubeCamera(1, 14000, rt) };
+      };
+      const campProbe = probe(1024), cabinProbe = probe(512);
+      // Baked light probes supply the cabin's diffuse light, so this one only answers for reflections.
+      class ReflectionOnly extends THREE.Node {
+        constructor(map) {
+          super("vec3");
+          this.inner = TSL.pmremTexture(map);
         }
-      }, 24);
+        setup(builder) {
+          const level = builder.context.getTextureLevel && builder.context.getTextureLevel(this);
+          return level && level.isConstNode && level.value === 1 ? TSL.vec3(0) : this.inner;
+        }
+      }
+      const cabinReflections = new ReflectionOnly(cabinProbe.rt.texture);
 
       // ─── Materials ─────────────────────────────────────────────────────────────
-      function mat(color, rough = 0.7, metal = 0.05, extra = {}) {
-        // The sky environment is there for the aluminium; keep it subtle on everything else.
-        return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMapIntensity: metal > 0.5 ? 1 : 0.3, ...extra });
-      }
+      const outdoorLights = TSL.lights([sun]); // cabin lamps and probes stay in the cabin
+      const outM = (o) => {
+        const m = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.6, metalness: 0, envMap: campProbe.rt.texture, ...o });
+        m.lightsNode = outdoorLights;
+        return m;
+      };
+      const inM = (o) => {
+        const m = new THREE.MeshPhysicalNodeMaterial({ roughness: 0.6, metalness: 0, ...o });
+        m.envNode = cabinReflections;
+        return m;
+      };
+      const both = (o) => ({ out: outM(o), in: inM(o) });
+      const vec2 = (v) => new THREE.Vector2(v, v);
 
-      // Riveted panel seams: one tile = 48″ along the body × 24″ up the curve.
-      const skinTex = canvasTexture((g) => {
-        const rnd = seeded(5);
-        g.fillStyle = "#e9ebed";
-        g.fillRect(0, 0, 512, 512);
-        for (let i = 0; i < 300; i++) {
-          g.fillStyle = `rgba(${rnd() > 0.5 ? "255,255,255" : "120,128,136"},${0.015 + rnd() * 0.02})`;
-          g.fillRect(0, rnd() * 512, 512, 1);
-        }
-        g.fillStyle = "#8d949b";
-        g.fillRect(0, 0, 512, 3);
-        g.fillRect(0, 0, 3, 512);
-        g.fillStyle = "#7a8188";
-        for (let t = 10; t < 512; t += 21) {
-          g.beginPath();
-          g.arc(t, 9, 2.6, 0, Math.PI * 2);
-          g.arc(9, t, 2.6, 0, Math.PI * 2);
-          g.fill();
-        }
-      }, 1);
-      skinTex.repeat.set(1, 1);
-      // Fine horizontal brushing, used as a roughness map.
-      const brushedTex = canvasTexture((g) => {
-        const rnd = seeded(9);
-        g.fillStyle = "#e4e4e4";
-        g.fillRect(0, 0, 512, 512);
-        for (let i = 0; i < 1400; i++) {
-          const v = 200 + Math.floor(rnd() * 55);
-          g.fillStyle = `rgba(${v},${v},${v},0.35)`;
-          g.fillRect(rnd() * 512 - 256, rnd() * 512, 120 + rnd() * 400, 1);
-        }
-      }, 1);
-      const aluminiumSkin = (extra = {}) =>
-        // Near-mirror polish: low roughness with only a faint brushed variation.
-        mat(0xffffff, 0.07, 1, { vertexColors: true, map: skinTex, bumpMap: skinTex, bumpScale: 0.15, roughnessMap: brushedTex, ...extra });
-      const shellOuterMat = aluminiumSkin();
-      const shellInnerMat = mat(0xffffff, 0.55, 0.15, { vertexColors: true, side: THREE.BackSide });
-      const jambMat = mat(0x1d1f22, 0.8, 0.1, { side: THREE.DoubleSide });
-      const glassMat = mat(0x0e1318, 0.05, 0.6, { transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
-      const frontMat = mat(0xf2e2c6, 0.55, 0.0, { map: laminateTex });
-      const darkGlassMat = mat(0x07090b, 0.1, 0.5);
-      const amberMat = mat(0xff9a1f, 0.3, 0.1, { emissive: 0x7a3a00 });
-      const padMat = mat(0xe8601c, 0.6, 0.0);
-      const floorMat = mat(0xffffff, 0.75, 0.0, { map: plankTex });
-      const woodMat = mat(0xffffff, 0.65, 0.0, { map: laminateTex });
-      const counterMat = mat(0xf0eee6, 0.4, 0.0);
-      const benchMat = mat(0xd9c66a, 0.75, 0.0);
-      const reclaimedTex = canvasTexture((g) => {
-        const rnd = seeded(31);
-        const tones = ["#6b3a1d", "#7e4723", "#5a301a", "#8a5530", "#734020"];
-        for (let r = 0; r < 7; r++) {
-          let x = -rnd() * 200;
-          while (x < 512) {
-            const w = 140 + rnd() * 260;
-            g.fillStyle = tones[Math.floor(rnd() * tones.length)];
-            g.fillRect(x, (r * 512) / 7, w, 512 / 7);
-            for (let k = 0; k < 10; k++) {
-              g.fillStyle = `rgba(30,15,5,${0.1 + rnd() * 0.15})`;
-              g.fillRect(x, (r * 512) / 7 + rnd() * (512 / 7), w, 1 + rnd());
-            }
-            x += w;
-          }
-          g.fillStyle = "rgba(20,10,4,0.6)";
-          g.fillRect(0, (r * 512) / 7, 512, 2);
-        }
-      }, 1);
-      const tableMat = mat(0xffffff, 0.6, 0.0, { map: reclaimedTex });
-      const chromeMat = mat(0xcfd4d8, 0.2, 0.95);
-      const blackMat = mat(0x18191b, 0.45, 0.2);
-      const whiteMat = mat(0xf4f3ef, 0.35, 0.0);
-      const beddingMat = mat(0xf1ece2, 0.9, 0.0);
-      const infillMat = mat(0xe4ddcf, 0.9, 0.0);
-      const blanketMat = mat(0x7a8fa6, 0.9, 0.0);
-      const screenMat = mat(0x0b0d10, 0.15, 0.4);
-      const tireMat = mat(0x141414, 0.9, 0.0);
-      const frameMat = mat(0x2b2e33, 0.6, 0.5);
-      const redLensMat = mat(0xb81818, 0.3, 0.1, { emissive: 0x400000 });
+      const [oak, plank, linen, gravel, reclaimed] = await Promise.all([kit.scan("oak", 46), kit.scan("floor", 50), kit.scan("linen", 15), kit.scan("gravel", 44), kit.scan("reclaimed", 26)]);
+      const woodMat = inM({ ...oak, color: 0xf3ead9, roughness: 0.78, normalScale: vec2(0.35), clearcoat: 0.22, clearcoatRoughness: 0.35 });
+      const frontMat = inM({ ...oak, color: 0xfaf3e6, roughness: 0.72, normalScale: vec2(0.35), clearcoat: 0.3, clearcoatRoughness: 0.3 });
+      const floorMat = inM({ ...plank, color: 0xf2e6d8, roughness: 0.85, normalScale: vec2(0.7) });
+      const tableMat = inM({ ...reclaimed, color: 0xd9dcd6, roughness: 0.8, normalScale: vec2(0.8), clearcoat: 0.35, clearcoatRoughness: 0.32 });
+      const cloth = (color, extra) => inM({ ...linen, color, roughness: 1, normalScale: vec2(0.7), sheen: 0.35, sheenRoughness: 0.7, sheenColor: 0xffffff, ...extra });
+      const beddingMat = cloth(0xf3eee4), infillMat = cloth(0xe2d9c8), blanketMat = cloth(0x6f87a3), pillowMat = cloth(0xfbf8f2), rugMat = cloth(0x3a464d);
 
-      // ─── Pick registry ─────────────────────────────────────────────────────────
-      const pickables = []; // { mesh, info }
-      function add(mesh, info, parent = scene) {
-        parent.add(mesh);
-        if (info) pickables.push({ mesh, info });
+      // Speckled solid surface.
+      const counterMap = kit.drawn(1024, 1024, (g, w) => {
+        const r = seeded(61);
+        g.fillStyle = "#eeebe2";
+        g.fillRect(0, 0, w, w);
+        for (let i = 0; i < 16000; i++) {
+          g.fillStyle = ["rgba(150,142,128,.35)", "rgba(255,255,255,.6)", "rgba(196,186,168,.45)", "rgba(96,90,82,.25)"][Math.floor(r() * 4)];
+          const s = 1 + r() * 3.4;
+          g.fillRect(r() * w, r() * w, s, s);
+        }
+      }, { tile: 20 });
+      const counterMat = inM({ map: counterMap, roughness: 0.28, clearcoat: 0.3, clearcoatRoughness: 0.12 });
+      const benchMat = inM({ color: 0xd6c676, roughness: 0.55, normalMap: oak.normalMap, normalScale: vec2(0.22) }); // brush-painted ply
+      const chrome = both({ color: 0xdfe3e6, roughness: 0.12, metalness: 1 });
+      const nickelMat = inM({ color: 0xc4c4c0, roughness: 0.3, metalness: 1 });
+      const steelMat = inM({ color: 0xb9bdc0, roughness: 0.34, metalness: 1 });
+      const black = both({ color: 0x141517, roughness: 0.4 });
+      const white = both({ color: 0xf1f0ec, roughness: 0.32 });
+      const porcelainMat = inM({ color: 0xf6f5f1, roughness: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.05 });
+      const darkGlassMat = inM({ color: 0x050607, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03 });
+      const mirrorMat = inM({ color: 0xf2f5f6, roughness: 0.02, metalness: 1 });
+      const recess = both({ color: 0x07080a, roughness: 0.9 });
+      const gasket = both({ color: 0x101113, roughness: 0.75 });
+      const polishedMat = outM({ color: 0xe9ebed, roughness: 0.07, metalness: 1 });
+      const satinMat = outM({ color: 0xcfd3d6, roughness: 0.3, metalness: 1 });
+      const frameMat = outM({ color: 0x23262a, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.4 });
+      const galvMat = outM({ color: 0x9a9ea1, roughness: 0.48, metalness: 0.9 });
+      const amberMat = outM({ color: 0xff8a14, roughness: 0.12, emissive: 0x5a2400, clearcoat: 1, clearcoatRoughness: 0.05 });
+      const redLensMat = outM({ color: 0xb01010, roughness: 0.12, emissive: 0x3a0000, clearcoat: 1, clearcoatRoughness: 0.05 });
+      const padMat = outM({ color: 0xe0540f, roughness: 0.55 });
+      const glass = {
+        out: outM({ color: 0x0b0f12, roughness: 0.03, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false }),
+        shield: outM({ color: 0x07090b, roughness: 0.04, transparent: true, opacity: 0.8, side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: 0.03 })
+      };
+      const jambMat = inM({ color: 0x1b1d20, roughness: 0.7, side: THREE.DoubleSide });
+      const sectionMat = outM({ color: 0x15231d, roughness: 0.9, side: THREE.DoubleSide }); // cut faces in the roof cutaway
+
+      // ─── Registry ──────────────────────────────────────────────────────────────
+      // Static parts are merged by material into a few draw calls; every vertex remembers
+      // which part it came from, so hover and click still resolve to single components.
+      const PARTS = [null]; // part id → info
+      const infoIds = new Map();
+      const statics = []; // { mesh, info, solid }
+      const dynamics = []; // meshes on moving groups
+      function add(mesh, info = null, parent = scene, { shadow = true, solid = false } = {}) {
+        mesh.castShadow = shadow && !mesh.material.transparent;
+        mesh.receiveShadow = true;
+        if (parent === scene) statics.push({ mesh, info, solid });
+        else {
+          parent.add(mesh);
+          mesh.userData.info = info;
+          mesh.userData.solid = solid;
+          dynamics.push(mesh);
+        }
         return mesh;
       }
+      const put = (geo, material, [x, y, z], info = null, { rot = null, parent = scene, ...o } = {}) => {
+        const m = new THREE.Mesh(geo, material);
+        m.position.set(x, y, z);
+        if (rot) m.rotation.set(...rot);
+        return add(m, info, parent, o);
+      };
+      const grainOf = (m) => (m.map === oak.map || m.normalMap === oak.normalMap ? { vertical: true } : {});
+      // Rounded box in inches, centred at (x, y, z), with real-size UVs.
+      function box(w, h, d, m, x, y, z, info = null, { r = 0.12, along = "y", ...o } = {}) {
+        const s = x * 0.37 + z * 0.61;
+        return put(planarUV(roundedBox(w, h, d, r, 2), along, { ...grainOf(m), offset: [s, y * 0.2 + s] }), m, [x, y, z], info, o);
+      }
+
+      // ─── Camp ground ───────────────────────────────────────────────────────────
+      const PAD = { hx: 214, hz: 128, cz: 26 }; // gravel pad half-size; reaches under the awning
+      (function meadow() {
+        // The lower half of the photo, projected flat and turned from radiance into albedo,
+        // so the field takes shadows and matches the horizon it runs into.
+        const w = sky.base.width, h = sky.base.height, c = kit.canvasOf(w, h / 2), g = c.getContext("2d", { willReadFrequently: true });
+        g.drawImage(sky.base, 0, -h / 2);
+        const px = g.getImageData(0, 0, w, h / 2), d = px.data;
+        const lut = Uint8ClampedArray.from({ length: 256 }, (_, i) => {
+          const l = new THREE.Color().setRGB(i / 255, 0, 0, THREE.SRGBColorSpace).r * (Math.PI / 5.38);
+          return 255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055);
+        });
+        for (let i = 0; i < d.length; i++) if (i % 4 !== 3) d[i] = lut[d[i]];
+        g.putImageData(px, 0, 0);
+        const tex = kit.finish(new THREE.CanvasTexture(c), true);
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        const radii = [0];
+        const rim = Math.sqrt(DOME_R ** 2 - EYE ** 2);
+        for (let r = 24; r < rim; r *= 1.07) radii.push(r);
+        radii.push(rim);
+        const S = 256, pos = [], uv = [], idx = [];
+        radii.forEach((r, j) => {
+          const v = r ? 1 - Math.atan(EYE / r) / (Math.PI / 2) : 0; // 0 straight down, 1 horizon
+          for (let i = 0; i <= S; i++) {
+            const a = (i / S) * 2 * Math.PI - Math.PI;
+            pos.push(r * Math.cos(a), 0, r * Math.sin(a));
+            uv.push(i / S, Math.min(0.998, v));
+            if (j && i < S) {
+              const p = (j - 1) * (S + 1) + i, q = p + S + 1;
+              idx.push(p, p + 1, q, p + 1, q + 1, q);
+            }
+          }
+        });
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        put(geo, outM({ map: tex, roughness: 1, specularIntensity: 0.2 }), [0, L.groundY - 0.4, 0], null, { shadow: false });
+      })();
+
+      // Distance outside the pad's ragged outline (negative on the gravel).
+      const padEdge = (x, z) => {
+        const qx = Math.abs(x) - PAD.hx + 60, qz = Math.abs(z - PAD.cz) - PAD.hz + 60;
+        const d = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - 60;
+        return d + noise2(x / 17, z / 17) * 7 + noise2(x / 5 + 9, z / 5) * 2.4;
+      };
+      (function gravelPad() {
+        const C = 540, pts = [];
+        for (let i = 0; i < C; i++) {
+          const a = (i / C) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
+          let lo = 0, hi = 420;
+          for (let k = 0; k < 24; k++) {
+            const m = (lo + hi) / 2;
+            padEdge(dx * m, PAD.cz + dz * m) < 0 ? (lo = m) : (hi = m);
+          }
+          pts.push(new THREE.Vector2(dx * lo, -(PAD.cz + dz * lo)));
+        }
+        const geo = planarUV(new THREE.ShapeGeometry(new THREE.Shape(pts)).rotateX(-Math.PI / 2), "x");
+        put(geo, outM({ ...gravel, color: 0xe6dfd2, roughness: 1, normalScale: vec2(1.3) }), [0, L.groundY, 0], { name: "Camp Pad", mat: "Gravel", desc: "" }, { shadow: false });
+
+        // Loose stones over the flat gravel, and grass creeping over the edge.
+        const r = seeded(303), stone = new THREE.IcosahedronGeometry(1, 1), sp = stone.attributes.position;
+        const pos = [], col = [], c = new THREE.Color();
+        for (let n = 0; n < 1500; n++) {
+          const x = (r() * 2 - 1) * (PAD.hx + 12), z = PAD.cz + (r() * 2 - 1) * (PAD.hz + 12), e = padEdge(x, z);
+          if (e > 9 || (e < -26 && r() < 0.72)) continue;
+          const s = 0.28 + r() ** 3 * 1.15, ry = r() * 6.3, sy = 0.45 + r() * 0.35;
+          c.setHSL(0.09 + r() * 0.04, 0.05 + r() * 0.08, 0.34 + r() * 0.3);
+          for (let i = 0; i < sp.count; i++) {
+            const w = 1 + 0.22 * noise2(sp.getX(i) * 2 + n, sp.getZ(i) * 2 + sp.getY(i) * 1.7);
+            const px = sp.getX(i) * s * w, pz = sp.getZ(i) * s * w * 0.8;
+            pos.push(x + px * Math.cos(ry) - pz * Math.sin(ry), L.groundY + s * sy * 0.55 + sp.getY(i) * s * sy * w, z + px * Math.sin(ry) + pz * Math.cos(ry));
+            col.push(c.r, c.g, c.b);
+          }
+        }
+        const stones = new THREE.BufferGeometry();
+        stones.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        stones.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        stones.computeVertexNormals();
+        stones.setAttribute("uv", new THREE.BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+        put(stones, outM({ vertexColors: true, roughness: 0.95 }), [0, 0, 0], null);
+
+        const gp = [], gc = [], gn = [], tip = new THREE.Color(), root = new THREE.Color();
+        let blades = 0;
+        for (let tries = 0; blades < 30000 && tries < 400000; tries++) {
+          const x = (r() * 2 - 1) * 420, z = PAD.cz + (r() * 2 - 1) * 330, e = padEdge(x, z);
+          if (e < -7 || r() > Math.exp(-Math.max(0, e - 6) / 62) * (e < 0 ? 0.3 : 1)) continue;
+          blades++;
+          const clump = 0.6 + 0.4 * noise2(x / 9, z / 9), hgt = (1.1 + r() * 2.6) * (0.75 + clump * 0.5), wd = 0.07 + r() * 0.09;
+          const a = r() * 6.3, lean = hgt * (0.15 + r() * 0.5), dx = Math.cos(a), dz = Math.sin(a), y = L.groundY - 0.3;
+          const dry = r() < 0.34;
+          tip.setHSL(dry ? 0.125 : 0.2 + r() * 0.05, dry ? 0.36 : 0.42, dry ? 0.42 : 0.27 + r() * 0.08);
+          root.copy(tip).multiplyScalar(0.45);
+          const P = [[x - dz * wd, y, z + dx * wd], [x + dz * wd, y, z - dx * wd], [x + dx * lean * 0.35 - dz * wd * 0.7, y + hgt * 0.6, z + dz * lean * 0.35 + dx * wd * 0.7], [x + dx * lean * 0.35 + dz * wd * 0.7, y + hgt * 0.6, z + dz * lean * 0.35 - dx * wd * 0.7], [x + dx * lean, y + hgt, z + dz * lean]];
+          for (const k of [0, 1, 2, 1, 3, 2, 2, 3, 4]) {
+            gp.push(...P[k]);
+            const q = k < 2 ? root : tip;
+            gc.push(q.r, q.g, q.b);
+            gn.push(dx * 0.25, 0.95, dz * 0.25);
+          }
+        }
+        const grass = new THREE.BufferGeometry();
+        grass.setAttribute("position", new THREE.Float32BufferAttribute(gp, 3));
+        grass.setAttribute("normal", new THREE.Float32BufferAttribute(gn, 3));
+        grass.setAttribute("color", new THREE.Float32BufferAttribute(gc, 3));
+        grass.setAttribute("uv", new THREE.BufferAttribute(new Float32Array((gp.length / 3) * 2), 2));
+        put(grass, outM({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, specularIntensity: 0.3 }), [0, 0, 0], null);
+      })();
+      const CAMP_PARTS = statics.length; // everything so far is what the shell reflects
 
       // ═══════════════════════════════════════════════════════════════════
       // SHELL — a loft of rounded-rectangle rings. Below shoulderY the section is
@@ -773,7 +863,7 @@
             const p = vertexOf(key);
             map.set(key, positions.length / 3);
             positions.push(p[0], p[1], p[2]);
-            if (colorOf) colors.push(...colorOf(p));
+            if (colorOf) colors.push(...colorOf(key));
             if (uvOf) uvs.push(...uvOf(key, p));
           }
           return map.get(key);
@@ -788,7 +878,8 @@
         return geo;
       }
 
-      // Vertex keys: "L:k:i" for ring layer L ∈ {o, i, m}, plus cap centres.
+      // Vertex keys: "L:k:i" for ring layer L ∈ {o, i, m}, plus cap centres. i may equal N, the
+      // same point as 0 but at the far end of the panel seams' texture run.
       const guardRings = RINGS.map((r) => ringPoints(profile(r, L.skin + 1.1)));
       const stoneRings = RINGS.map((r) => ringPoints(profile(r, L.skin + 0.5)));
       const layers = { o: outerRings, i: innerRings, m: midRings, g: guardRings, s: stoneRings };
@@ -800,35 +891,54 @@
           const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length;
           return [cx, ring[0][1], 0];
         }
-        return layers[layer][Number(k)][Number(i)];
+        return layers[layer][Number(k)][Number(i) % N];
       }
+
+      // Distance around the body (at the floor) and up the curve, in inches. Panel seams follow
+      // both, so they run straight along the sides and gather towards the crown on the end caps.
+      const girth = [0];
+      for (let i = 1; i <= N; i++) {
+        const a = innerRings[-L.bellyY][i - 1], b = innerRings[-L.bellyY][i % N];
+        girth.push(girth[i - 1] + Math.hypot(a[0] - b[0], a[2] - b[2]));
+      }
+      const PANEL = girth[N] / Math.round(girth[N] / 48);
+      const ringArc = [0];
+      for (let k = 1; k < K; k++) {
+        const a = innerRings[k - 1][NS >> 1], b = innerRings[k][NS >> 1];
+        ringArc.push(ringArc[k - 1] + Math.hypot(a[1] - b[1], a[2] - b[2]));
+      }
+      const BELT_Y = 34;
+      const beltArc = ringArc[BELT_Y - L.bellyY];
+      const skinUv = (key) => {
+        const [, k, i] = key.split(":").map((v, j) => (j ? Number(v) : v));
+        return [i === undefined ? 0 : girth[i] / PANEL, (ringArc[k] - beltArc) / 24];
+      };
 
       // Quad triangles with outward-facing winding.
-      function quadTris(layer, k, i) {
-        const i2 = (i + 1) % N;
-        const a = `${layer}:${k}:${i}`, b = `${layer}:${k}:${i2}`;
-        const c = `${layer}:${k + 1}:${i}`, d = `${layer}:${k + 1}:${i2}`;
-        return [[a, c, b], [b, c, d]];
+      function quadTris(layer, k, i, flip = false) {
+        const a = `${layer}:${k}:${i}`, b = `${layer}:${k}:${i + 1}`;
+        const c = `${layer}:${k + 1}:${i}`, d = `${layer}:${k + 1}:${i + 1}`;
+        return flip ? [[a, b, c], [b, d, c]] : [[a, c, b], [b, c, d]];
       }
 
-      function shellSkin(layer, wantOpening) {
+      function shellSkin(layer, wantOpening, flip = false, where = () => true) {
         const tris = [];
         for (let k = 0; k < K - 1; k++) {
           for (let i = 0; i < N; i++) {
             const id = quadOpening.get(qkey(k, i));
-            if (wantOpening ? id === wantOpening : !id) tris.push(...quadTris(layer, k, i));
+            if ((wantOpening ? id === wantOpening : !id) && where(k, i)) tris.push(...quadTris(layer, k, i, flip));
           }
         }
         return tris;
       }
 
-      function caps(layer, withBottom) {
+      function caps(layer, withBottom, flip = false) {
         const tris = [];
         const top = K - 1;
         for (let i = 0; i < N; i++) {
-          const i2 = (i + 1) % N;
-          tris.push([`${layer}:${top}`, `${layer}:${top}:${i2}`, `${layer}:${top}:${i}`]);
-          if (withBottom) tris.push([`${layer}:0`, `${layer}:0:${i}`, `${layer}:0:${i2}`]);
+          const t = [`${layer}:${top}`, `${layer}:${top}:${i + 1}`, `${layer}:${top}:${i}`];
+          tris.push(flip ? [t[0], t[2], t[1]] : t);
+          if (withBottom) tris.push([`${layer}:0`, `${layer}:0:${i}`, `${layer}:0:${i + 1}`]);
         }
         return tris;
       }
@@ -840,7 +950,7 @@
         for (let k = 0; k < K - 1; k++) {
           for (let i = 0; i < N; i++) {
             if (!inSet(k, i)) continue;
-            const i2 = (i + 1) % N;
+            const i2 = i + 1;
             const edges = [];
             if (!has(k, i + 1)) edges.push([[k, i2], [k + 1, i2]]);
             if (!has(k, i - 1)) edges.push([[k, i], [k + 1, i]]);
@@ -855,57 +965,198 @@
         return tris;
       }
 
-      const aluminium = new THREE.Color(0xc9ced3), ceiling = new THREE.Color(0xf2efe8);
-      const innerColor = (p) => {
-        const c = p[1] > 56 ? ceiling : aluminium;
-        return [c.r, c.g, c.b];
+      // Point on the shell in its own terms: `s` runs along the side (x) or end (z), `y` is
+      // height and `o` the distance out from the inner skin.
+      const ringAt = (y, o) => (y <= L.shoulderY ? { y: Math.max(y, L.bellyY + 0.01) } : { phi: Math.asin(Math.min(1, (y - L.shoulderY) / (L.crownY - L.shoulderY + o))) });
+      function onShell(side, s, y, o) {
+        const p = profile(ringAt(y, o), o);
+        if (side === "curb") return new V3(s, y, p.B);
+        if (side === "street") return new V3(s, y, -p.B);
+        return new V3(side === "front" ? p.A : -p.A, y, s);
+      }
+      // The rectangle actually cut for an opening, after snapping to the loft's samples.
+      function cutBounds(id) {
+        const o = OPENINGS.find((v) => v.id === id), b = { side: o.side, s0: Infinity, s1: -Infinity, y0: Infinity, y1: -Infinity };
+        for (const [key, v] of quadOpening) {
+          if (v !== id) continue;
+          const i = key % N, k = (key - i) / N;
+          for (const p of [innerRings[k][i], innerRings[k + 1][(i + 1) % N]]) {
+            const s = o.side === "curb" || o.side === "street" ? p[0] : p[2];
+            b.s0 = Math.min(b.s0, s);
+            b.s1 = Math.max(b.s1, s);
+            b.y0 = Math.min(b.y0, p[1]);
+            b.y1 = Math.max(b.y1, p[1]);
+          }
+        }
+        return b;
+      }
+      // Sweep a moulding around a rounded rectangle on the shell. `section` is a closed loop of
+      // [a, o] pairs: a = inches outward from the edge, o = distance out from the inner skin.
+      function shellFrame({ side, s0, s1, y0, y1 }, section, R = 2.4, open = false) {
+        const path = [], arc = (cs, cy, a0) => {
+          for (let j = 0; j <= 10; j++) {
+            const a = a0 + (j / 10) * (Math.PI / 2);
+            path.push([cs + R * Math.cos(a), cy + R * Math.sin(a), Math.cos(a), Math.sin(a)]);
+          }
+        };
+        const line = (a, b, n, m) => {
+          const c = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5));
+          for (let j = 1; j < c; j++) path.push([a[0] + ((b[0] - a[0]) * j) / c, a[1] + ((b[1] - a[1]) * j) / c, n, m]);
+        };
+        if (open) path.push([s1, y0, 1, 0]);
+        line([s1, open ? y0 : y0 + R], [s1, y1 - R], 1, 0);
+        arc(s1 - R, y1 - R, 0);
+        line([s1 - R, y1], [s0 + R, y1], 0, 1);
+        arc(s0 + R, y1 - R, Math.PI / 2);
+        line([s0, y1 - R], [s0, open ? y0 : y0 + R], -1, 0);
+        if (open) path.push([s0, y0, -1, 0]);
+        else {
+          arc(s0 + R, y0 + R, Math.PI);
+          line([s0 + R, y0], [s1 - R, y0], 0, -1);
+          arc(s1 - R, y0 + R, 1.5 * Math.PI);
+        }
+        const M = section.length, pos = [], uv = [], idx = [], P = path.length;
+        const flip = (side === "curb" || side === "rear") !== (section.reduce((t, p, j) => { const q = section[(j + 1) % M]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) > 0);
+        for (let i = 0; i < P + (open ? 0 : 1); i++) {
+          const [s, y, n, m] = path[i % P];
+          for (let j = 0; j <= M; j++) {
+            const [a, o] = section[j % M], v = onShell(side, s + n * a, y + m * a, o);
+            pos.push(v.x, v.y, v.z);
+            uv.push(i / 8, j / M);
+          }
+        }
+        for (let i = 0; i < P - (open ? 1 : 0); i++)
+          for (let j = 0; j < M; j++) {
+            const a = i * (M + 1) + j, b = a + M + 1;
+            flip ? idx.push(a, a + 1, b, a + 1, b + 1, b) : idx.push(a, b, a + 1, a + 1, b, b + 1);
+          }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        return g;
+      }
+      const SK = L.skin;
+      const OUTER_TRIM = [[-0.75, SK - 0.7], [-0.75, SK + 0.2], [-0.55, SK + 0.42], [0.2, SK + 0.5], [1.0, SK + 0.4], [1.3, SK + 0.12], [1.3, SK - 0.2]];
+      const OUTER_SEAL = [[-1.05, SK - 0.95], [-1.05, SK - 0.05], [-0.85, SK + 0.12], [-0.6, SK + 0.12], [-0.6, SK - 0.95]];
+      const INNER_TRIM = [[-0.7, 0.7], [-0.7, -0.3], [-0.45, -0.52], [0.9, -0.52], [1.25, -0.3], [1.25, 0.15]];
+
+      // Riveted skin: lapped sheets with a row of rivets at each seam and where the ribs run behind.
+      const skinHeight = (h, w, H) => {
+        const pxU = w / 48, pxV = H / 24;
+        for (let y = 0; y < H; y++)
+          for (let x = 0; x < w; x++) {
+            h[y * w + x] = (x < 1.2 * pxU ? 0.022 : 0) + (y < 1.0 * pxV ? 0.022 : 0);
+          }
+        const dome = (cu, cv, r = 0.17) => {
+          const cx = cu * pxU, cy = cv * pxV, rx = r * pxU, ry = r * pxV;
+          for (let y = Math.floor(cy - ry - 1); y <= cy + ry + 1; y++)
+            for (let x = Math.floor(cx - rx - 1); x <= cx + rx + 1; x++) {
+              const q = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+              if (q < 1) h[((y + H) % H) * w + ((x + w) % w)] += Math.sqrt(1 - q) * 0.075;
+            }
+        };
+        for (let v = 0.75; v < 24; v += 1.5) {
+          dome(0.6, v);
+          dome(24, v);
+        }
+        for (let u = 0.75; u < 48; u += 1.5) dome(u, 0.5);
+      };
+      const skinNormal = kit.normalFrom(4096, 2048, skinHeight, 30);
+      const linerNormal = kit.normalFrom(2048, 1024, skinHeight, 18);
+      const brushed = kit.drawn(1024, 512, (g, w, h) => {
+        const r = seeded(9);
+        g.fillStyle = "#d2d2d2";
+        g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 2600; i++) {
+          const v = 170 + Math.floor(r() * 85);
+          g.fillStyle = `rgba(${v},${v},${v},0.3)`;
+          g.fillRect(r() * w * 1.4 - w * 0.4, r() * h, 80 + r() * 420, 1);
+        }
+        for (let i = 0; i < 40; i++) {
+          const x = r() * w, y = r() * h, s = 20 + r() * 90, b = g.createRadialGradient(x, y, 0, x, y, s);
+          b.addColorStop(0, "rgba(255,255,255,.25)");
+          b.addColorStop(1, "rgba(255,255,255,0)");
+          g.fillStyle = b;
+          g.fillRect(x - s, y - s, s * 2, s * 2);
+        }
+      }, { srgb: false });
+      const shellOuterMat = outM({ color: 0xeceef0, roughness: 0.13, metalness: 1, vertexColors: true, normalMap: skinNormal, roughnessMap: brushed });
+      const linerMat = inM({ color: 0xc9cdd0, roughness: 0.4, metalness: 0.85, normalMap: linerNormal, normalScale: vec2(0.7) });
+      const vinylNormal = kit.normalFrom(512, 512, (h, w) => {
+        for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) h[y * w + x] = 0.5 * lattice(x >> 2, y >> 2) + 0.5 * lattice((x >> 3) + 7, (y >> 3) + 3);
+      }, 0.5);
+      vinylNormal.repeat.set(8, 4);
+      const ceilingMat = inM({ color: 0xefece4, roughness: 0.62, normalMap: vinylNormal, normalScale: vec2(0.35) });
+
+      // Every sheet comes off a slightly different roll.
+      const panelTone = (key) => {
+        const [u, v] = skinUv(key), h = Math.sin(Math.floor(u + 1e-4) * 12.9898 + Math.floor(v + 1e-4) * 78.233) * 43758.5453;
+        const t = 0.965 + (h - Math.floor(h)) * 0.035;
+        return [t, t, t];
       };
 
-      // Distance up the curve from the belly, per ring, so panel rows follow the shell.
-      const ringArc = [0];
-      for (let k = 1; k < K; k++) {
-        const a = innerRings[k - 1][NS >> 1], b = innerRings[k][NS >> 1];
-        ringArc.push(ringArc[k - 1] + Math.hypot(a[1] - b[1], a[2] - b[2]));
+      // Sheet metal is never quite flat. The waviness goes into the vertex normals, where it stays
+      // smooth; a mirror finish would show every step of an 8-bit normal map.
+      function oilCan(g, amount) {
+        const P = g.attributes.position, Q = g.attributes.normal, U = g.attributes.uv, n = new V3(), a = new V3(), b = new V3();
+        for (let i = 0; i < P.count; i++) {
+          n.fromBufferAttribute(Q, i);
+          a.set(-n.z, 0, n.x);
+          if (a.lengthSq() < 1e-6) continue;
+          b.crossVectors(n, a.normalize());
+          const u = U.getX(i) * 2, v = U.getY(i) * 2, tight = Math.abs(Math.sin(Math.PI * U.getX(i)) * Math.sin(Math.PI * U.getY(i))); // held flat at the rivets
+          n.addScaledVector(a, amount * tight * noise2(u * 1.7 + 31, v * 1.3)).addScaledVector(b, amount * tight * noise2(u * 1.5, v * 1.6 + 17));
+          Q.setXYZ(i, ...n.normalize().toArray());
+        }
+        return g;
       }
-      const BELT_Y = 34;
-      const beltArc = ringArc[BELT_Y - L.bellyY];
-      const skinUv = (key, p) => {
-        const k = Number(key.split(":")[1]);
-        return [p[0] / 48, (ringArc[k] - beltArc) / 24];
-      };
-      const body = new THREE.Color(0xc4c9ce);
-      const panelTone = (p) => {
-        const h = Math.sin(Math.floor(p[0] / 48) * 12.9898 + Math.floor((p[1] - BELT_Y) / 18) * 78.233) * 43758.5453;
-        return 0.94 + (h - Math.floor(h)) * 0.1;
-      };
-      const outerColor = (p) => {
-        const t = panelTone(p);
-        return [body.r * t, body.g * t, body.b * t];
-      };
 
       const shellInfo = {
         name: "Aluminium Shell",
         mat: "Riveted aluminium monocoque",
         desc: "Curved Airstream shell. The profile is approximated — side, front and rear photos with a tape in frame would let us trace the real curve."
       };
-      add(new THREE.Mesh(buildGeometry([...shellSkin("o", null), ...caps("o", true)], vertexOf, outerColor, skinUv), shellOuterMat), shellInfo).castShadow = true;
-      add(new THREE.Mesh(buildGeometry([...shellSkin("i", null), ...caps("i", false)], vertexOf, innerColor), shellInnerMat), {
-        name: "Interior Liner",
-        mat: "Aluminium walls · vinyl ceiling",
-        desc: "Inner skin. Bare aluminium below the lockers, white vinyl overhead."
-      });
-      add(new THREE.Mesh(buildGeometry(edgeBand((k, i) => quadOpening.has(qkey(k, i))), vertexOf), jambMat));
-
-      // Windows: glass set into the middle of the skin.
-      OPENINGS.filter((o) => o.kind === "window").forEach((o) => {
-        const tris = [];
-        for (let k = 0; k < K - 1; k++)
-          for (let i = 0; i < N; i++) if (quadOpening.get(qkey(k, i)) === o.id) tris.push(...quadTris("m", k, i));
-        add(new THREE.Mesh(buildGeometry(tris, vertexOf), glassMat), {
-          name: "Window",
-          mat: "Tinted safety glass",
-          desc: "Position read from the gaps in the floorplan's wall line."
+      const linerInfo = { name: "Interior Liner", mat: "Aluminium walls · vinyl ceiling", desc: "Inner skin. Bare aluminium below the lockers, white vinyl overhead." };
+      const OIL_CAN = 0.022;
+      const shellMesh = (tris, m, info, o) => {
+        const g = buildGeometry(tris, vertexOf, o?.colors ? panelTone : null, skinUv);
+        return add(new THREE.Mesh(o?.colors ? oilCan(g, OIL_CAN) : g, m), info, scene, o);
+      };
+      shellMesh([...shellSkin("o", null), ...caps("o", true)], shellOuterMat, shellInfo, { colors: true });
+      const CEILING_K = RINGS.findIndex((r, k) => innerRings[k][0][1] > 56);
+      shellMesh(shellSkin("i", null, true, (k) => k < CEILING_K), linerMat, linerInfo);
+      shellMesh([...shellSkin("i", null, true, (k) => k >= CEILING_K), ...caps("i", false, true)], ceilingMat, linerInfo);
+      shellMesh(edgeBand((k, i) => quadOpening.has(qkey(k, i))), jambMat, null);
+      // Cove strip where the vinyl meets the metal.
+      const coveY = innerRings[CEILING_K][0][1];
+      (function cove() {
+        const ring = ringPoints(profile(ringAt(coveY, -0.15), -0.15)), pts = [];
+        ring.forEach((p) => {
+          const v = new V3(p[0], p[1], p[2]);
+          if (!pts.length || pts[pts.length - 1].distanceTo(v) > 1.2) pts.push(v);
         });
+        put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), pts.length * 2, 0.32, 8, true), nickelMat, [0, 0, 0], linerInfo);
+      })();
+
+      // Windows: tinted panes in rounded extruded frames, trimmed on both sides.
+      const windowInfo = { name: "Window", mat: "Tinted safety glass", desc: "Position read from the gaps in the floorplan's wall line." };
+      const windowFrames = (b, parent = scene, shift = null) =>
+        [[OUTER_TRIM, polishedMat], [OUTER_SEAL, gasket.out], [INNER_TRIM, nickelMat]].forEach(([section, m]) => {
+          const g = shellFrame(b, section);
+          if (shift) g.translate(-shift.x, 0, -shift.z);
+          add(new THREE.Mesh(g, m), windowInfo, parent);
+        });
+      OPENINGS.filter((o) => o.kind === "window").forEach((o) => {
+        shellMesh(shellSkin("m", o.id), glass.out, windowInfo);
+        windowFrames(cutBounds(o.id));
+      });
+      // Wheel openings: rolled aluminium lip, open at the bottom.
+      ["well-curb", "well-street"].forEach((id) => {
+        const b = cutBounds(id);
+        b.y0 = L.bellyY + 0.2;
+        add(new THREE.Mesh(shellFrame(b, [[-0.9, SK - 0.6], [-0.9, SK + 0.5], [-0.5, SK + 0.8], [1.2, SK + 0.6], [1.5, SK + 0.1], [1.5, SK - 0.2]], 3, true), polishedMat), { name: "Wheel Opening", mat: "Rolled aluminium trim", desc: "" });
       });
 
       // Rock guard: tinted shield standing off the front cap, wrapping past the window.
@@ -918,8 +1169,17 @@
         const tris = [];
         for (let k = 0; k < K - 1; k++) for (let i = 0; i < N; i++) if (inGuard(k, i)) tris.push(...quadTris("g", k, i));
         const info = { name: "Rock Guard", mat: "Tinted acrylic shield", desc: "Protects the rectangular front window behind it." };
-        add(new THREE.Mesh(buildGeometry(tris, vertexOf), mat(0x0a0d10, 0.08, 0.4, { transparent: true, opacity: 0.82, side: THREE.DoubleSide })), info);
-        add(new THREE.Mesh(buildGeometry(edgeBand(inGuard, "o", "g"), vertexOf), jambMat), info);
+        shellMesh(tris, glass.shield, info);
+        shellMesh(edgeBand(inGuard, "o", "g"), jambMat, info);
+        // Clamps and hinge pins along the top and bottom edges.
+        const rows = [RINGS.findIndex((r, k) => innerRings[k][0][1] > 31.4), RINGS.findIndex((r, k) => innerRings[k][0][1] > 60)];
+        for (const k of rows)
+          for (let i = 0; i < N; i += 11) {
+            if (!inGuard(k, i)) continue;
+            const p = guardRings[k][i], q = innerRings[k][i];
+            const m = put(lathe([[0.75, 0], [0.75, 0.3], [0.5, 0.5], [0, 0.5]], 20), polishedMat, p.slice(0, 3), info);
+            m.quaternion.setFromUnitVectors(new V3(0, 1, 0), new V3(p[0] - q[0], p[1] - q[1], p[2] - q[2]).normalize());
+          }
       })();
 
       // Stone guard: polished aluminium sheet riveted over the lower front, wrapping the corners.
@@ -931,31 +1191,19 @@
         const tris = [];
         for (let k = 0; k < K - 1; k++) for (let i = 0; i < N; i++) if (inGuard(k, i)) tris.push(...quadTris("s", k, i));
         const info = { name: "Stone Guard", mat: "Polished aluminium sheet", desc: "Protects the lower front cap from road debris." };
-        const polished = mat(0xf2f4f6, 0.08, 1);
-        add(new THREE.Mesh(buildGeometry(tris, vertexOf), polished), info).castShadow = true;
-        add(new THREE.Mesh(buildGeometry(edgeBand(inGuard, "o", "s"), vertexOf), polished), info);
+        shellMesh(tris, polishedMat, info);
+        shellMesh(edgeBand(inGuard, "o", "s"), polishedMat, info);
       })();
-
       // ═══════════════════════════════════════════════════════════════════
       // DOORS
       // ═══════════════════════════════════════════════════════════════════
       const doors = {};
+      const local = (parent, extra = {}) => ({ parent, ...extra });
 
       // Entry door: the exact patch of shell cut out of the curb side, hinged on its rear jamb.
       (function entryDoor() {
         const d = L.entryDoor;
-        const hinge = new THREE.Vector3(d.x0, 0, L.halfWid + L.skin);
-        const doorColor = (p) => {
-          const glass = p[1] > 42 && p[1] < 61 && p[0] > d.x0 + 5 && p[0] < d.x1 - 5;
-          const c = new THREE.Color(glass ? 0x0d1115 : 0xc4c9ce);
-          return [c.r, c.g, c.b];
-        };
-        const outerGeo = buildGeometry(shellSkin("o", "entry"), vertexOf, doorColor, skinUv);
-        const innerGeo = buildGeometry(shellSkin("i", "entry"), vertexOf);
-        outerGeo.translate(-hinge.x, 0, -hinge.z);
-        innerGeo.translate(-hinge.x, 0, -hinge.z);
-        const outerMat = aluminiumSkin({ side: THREE.DoubleSide });
-        const innerMat = mat(0xb8bec4, 0.6, 0.3, { side: THREE.DoubleSide });
+        const hinge = new V3(d.x0, 0, L.halfWid + L.skin);
         const pivot = new THREE.Group();
         pivot.position.copy(hinge);
         scene.add(pivot);
@@ -965,26 +1213,71 @@
           desc: "Curb side, hinged on the rear jamb next to the stove. Swings out.",
           action: "entry"
         };
-        const parts = [new THREE.Mesh(outerGeo, outerMat), new THREE.Mesh(innerGeo, innerMat)];
-        const handle = new THREE.Mesh(new THREE.BoxGeometry(1.2, 5, 1.2), chromeMat);
-        handle.position.set(d.x1 - d.x0 - 3, 36, 0.8);
-        const innerHandle = handle.clone();
-        innerHandle.position.z = -L.skin - 0.8;
-        parts.push(handle, innerHandle);
-        const trimPts = ringPoints(profile({ y: BELT_Y }, L.skin + 0.3))
-          .filter((p) => p[3] === "curb" && p[0] > d.x0 + 0.6 && p[0] < d.x1 - 0.6)
-          .map((p) => new THREE.Vector3(p[0] - hinge.x, p[1], p[2] - hinge.z));
-        parts.push(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(trimPts), 8, 0.45, 6), chromeMat));
-        parts.forEach((m) => add(m, info, pivot));
-        parts[0].castShadow = true;
-        doors.entry = { pivot, angle: 0, target: 0, sign: -1, openRad: (d.openDeg * Math.PI) / 180, mats: [outerMat, innerMat] };
+        const inGlass = (k, i) => {
+          const p = innerRings[k][i], q = innerRings[k + 1][(i + 1) % N], x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2;
+          return quadOpening.get(qkey(k, i)) === "entry" && x > d.x0 + 5 && x < d.x1 - 5 && y > 42 && y < 61;
+        };
+        const isDoor = (k, i) => quadOpening.get(qkey(k, i)) === "entry" && !inGlass(k, i);
+        const part = (tris, m, colors = false) => {
+          const g = buildGeometry(tris, vertexOf, colors ? panelTone : null, skinUv);
+          if (colors) oilCan(g, OIL_CAN);
+          g.translate(-hinge.x, 0, -hinge.z);
+          return add(new THREE.Mesh(g, m), info, pivot);
+        };
+        part(shellSkin("o", "entry", false, (k, i) => !inGlass(k, i)), shellOuterMat, true);
+        part(shellSkin("i", "entry", true, (k, i) => !inGlass(k, i)), linerMat);
+        part(edgeBand(isDoor), jambMat);
+        part(shellSkin("m", "entry", false, inGlass), glass.out);
+        // Snap the glass frame to the quads that were actually left out.
+        const g = { side: "curb", s0: Infinity, s1: -Infinity, y0: Infinity, y1: -Infinity };
+        for (let k = 0; k < K - 1; k++)
+          for (let i = 0; i < N; i++)
+            if (inGlass(k, i))
+              for (const p of [innerRings[k][i], innerRings[k + 1][i + 1]]) {
+                g.s0 = Math.min(g.s0, p[0]);
+                g.s1 = Math.max(g.s1, p[0]);
+                g.y0 = Math.min(g.y0, p[1]);
+                g.y1 = Math.max(g.y1, p[1]);
+              }
+        [[OUTER_TRIM, polishedMat], [OUTER_SEAL, gasket.out], [INNER_TRIM, nickelMat]].forEach(([section, m]) => add(new THREE.Mesh(shellFrame(g, section).translate(-hinge.x, 0, -hinge.z), m), info, pivot));
 
-        // Pull-out step under the door.
-        add(new THREE.Mesh(new THREE.BoxGeometry(d.x1 - d.x0 - 4, 2, 10), chromeMat), {
-          name: "Entry Step",
-          mat: "Aluminium tread",
-          desc: "Fold-out step below the door."
-        }).position.set((d.x0 + d.x1) / 2, -12, L.halfWid + 7);
+        // Door edge moulding, and the fixed jamb it closes against.
+        const cut = cutBounds("entry"), inset = { ...cut, s0: cut.s0 + 1.3, s1: cut.s1 - 1.3, y0: cut.y0 + 1.3, y1: cut.y1 - 1.3 };
+        add(new THREE.Mesh(shellFrame(inset, [[-0.2, SK - 0.1], [-0.1, SK + 0.35], [0.9, SK + 0.35], [1.05, SK - 0.1]], 1.6).translate(-hinge.x, 0, -hinge.z), polishedMat), info, pivot);
+        add(new THREE.Mesh(shellFrame(cut, [[0.05, SK - 0.5], [0.05, SK + 0.15], [0.3, SK + 0.45], [1.5, SK + 0.38], [1.8, SK + 0.05], [1.8, SK - 0.2]], 0.6), polishedMat), info);
+        add(new THREE.Mesh(shellFrame(cut, [[-0.1, 0.4], [-0.1, -0.35], [1.6, -0.35], [1.9, 0.1]], 0.6), nickelMat), info);
+
+        // Paddle latch, deadbolt and inside handle on the free edge; three hinges on the jamb.
+        const hx = d.x1 - d.x0 - 3.6;
+        const o = local(pivot);
+        box(3.2, 5.6, 0.5, chrome.out, hx, 36, 0.2, info, { r: 0.22, ...o });
+        box(2.3, 3.1, 0.3, recess.out, hx, 36.7, 0.36, info, { r: 0.12, ...o });
+        box(1.9, 2.7, 0.35, chrome.out, hx, 36.9, 0.55, info, { r: 0.15, rot: [-0.13, 0, 0], ...o });
+        put(lathe([[0.62, 0], [0.62, 0.22], [0.5, 0.34], [0, 0.34]], 28), chrome.out, [hx, 34.2, 0.42], info, { rot: [Math.PI / 2, 0, 0], ...o });
+        box(0.12, 0.62, 0.05, recess.out, hx, 34.2, 0.78, info, { r: 0.02, ...o });
+        box(2.6, 5, 0.4, black.in, hx, 36, -SK - 0.2, info, { r: 0.18, ...o });
+        put(tube([[0, 0, 0], [0, 0, -1.3], [-3.4, 0, -1.3]], 0.32, { bend: 0.6 }), chrome.in, [hx, 36.8, -SK - 0.3], info, o);
+        for (const y of [8, 36, 57]) {
+          const z = onShell("curb", d.x0, y, SK + 0.5).z - hinge.z;
+          put(new THREE.CylinderGeometry(0.42, 0.42, 3.4, 20), polishedMat, [-0.15, y, z], info, o);
+          box(2.4, 2.9, 0.22, polishedMat, 1.5, y, z - 0.18, info, { r: 0.08, ...o });
+        }
+        // Belt trim carried across the door.
+        const trimPts = [];
+        for (let x = d.x0 + 1.6; x <= d.x1 - 5.6; x += 1.5) trimPts.push(onShell("curb", x, BELT_Y, SK + 0.32).sub(hinge).setY(BELT_Y));
+        put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(trimPts), 24, 0.45, 12), polishedMat, [0, 0, 0], info, o);
+        doors.entry = { pivot, angle: 0, target: 0, sign: -1, openRad: (d.openDeg * Math.PI) / 180 };
+
+        // Grab handle on the fixed wall beside the free edge.
+        const grab = { name: "Grab Handle", mat: "Polished aluminium", desc: "" }, gz = (y) => onShell("curb", d.x1 + 4.6, y, SK).z;
+        put(tube([[0, 24, gz(24)], [0, 24.4, gz(24) + 2.2], [0, 39.6, gz(39) + 2.2], [0, 40, gz(40)]], 0.5, { bend: 1.2 }), polishedMat, [d.x1 + 4.6, 0, 0], grab);
+
+        // Pull-out step: ribbed tread on a folding steel frame.
+        const step = { name: "Entry Step", mat: "Aluminium tread", desc: "Fold-out step below the door." };
+        const cx = (d.x0 + d.x1) / 2, w = d.x1 - d.x0 - 4, sz = L.halfWid + 7;
+        box(w, 1.1, 10, satinMat, cx, -12, sz, step, { r: 0.35 });
+        for (let j = 0; j < 9; j++) box(w - 1.6, 0.22, 0.42, j % 2 ? satinMat : gasket.out, cx, -11.38, sz - 4 + j, step, { r: 0.08 });
+        for (const s of [-1, 1]) put(tube([[0, -12.4, sz + 3], [0, -12.4, sz - 4], [0, -9, sz - 14]], 0.55, { bend: 1.5 }), frameMat, [cx + s * (w / 2 - 1), 0, 0], step);
       })();
 
       // Bathroom door: flat panel on the aisle wall, hinged on the toilet side (front jamb), swings out into the aisle.
@@ -993,23 +1286,20 @@
         const pivot = new THREE.Group();
         pivot.position.set(d.x1, 0, d.z);
         scene.add(pivot);
-        const doorMat = mat(0xffffff, 0.6, 0.0, { map: laminateTex });
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(w - 0.4, d.h, 1), doorMat);
-        panel.position.set(-w / 2, d.h / 2, -0.5);
-        const knob = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 8), chromeMat);
-        knob.position.set(-(w - 2.5), 36, 0.8);
-        const innerKnob = knob.clone();
-        innerKnob.position.z = -1.8;
         const info = {
           name: "Bathroom Door",
           mat: "Laminate panel",
           desc: "Hinged on the toilet side; swings out into the aisle.",
           action: "bath"
         };
-        add(panel, info, pivot);
-        add(knob, info, pivot);
-        add(innerKnob, info, pivot);
-        doors.bath = { pivot, angle: 0, target: 0, sign: 1, openRad: (d.openDeg * Math.PI) / 180, mats: [doorMat] };
+        const o = local(pivot);
+        box(w - 0.4, d.h - 0.6, 1, frontMat, -w / 2, d.h / 2 + 0.1, -0.5, info, { r: 0.16, solid: true, ...o });
+        for (const s of [1, -1]) {
+          const z = s > 0 ? 0 : -1, rot = [(s * Math.PI) / 2, 0, 0];
+          put(lathe([[1.5, 0], [1.5, 0.12], [1.3, 0.28], [0.5, 0.34], [0.42, 1.1], [0.7, 1.35], [1.12, 1.75], [1.18, 2.15], [0.95, 2.5], [0, 2.62]], 36), nickelMat, [-(w - 2.5), 36, z], info, { rot, ...o });
+        }
+        for (const y of [8, 36, 64]) put(new THREE.CylinderGeometry(0.28, 0.28, 3, 16), nickelMat, [-0.05, y, 0.12], info, o);
+        doors.bath = { pivot, angle: 0, target: 0, sign: 1, openRad: (d.openDeg * Math.PI) / 180 };
       })();
 
       // ═══════════════════════════════════════════════════════════════════
@@ -1065,26 +1355,30 @@
         return pts;
       })();
 
-      // Vertical prism from a plan polygon [[x, z]].
-      function prismPlan(poly, y0, h, material, info) {
-        if (poly.length < 3) return null;
-        const shape = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
-        const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false });
-        geo.rotateX(-Math.PI / 2);
-        const mesh = new THREE.Mesh(geo, material);
-        mesh.position.y = y0;
-        return add(mesh, info);
+      const tidy = (poly) => poly.filter((p, i) => {
+        const q = poly[(i + poly.length - 1) % poly.length];
+        return Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.05;
+      });
+      const softPrism = (shape, h, r) =>
+        r > 0 ? new THREE.ExtrudeGeometry(shape, { depth: h - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelOffset: -r, bevelSegments: r > 1 ? 7 : 2, curveSegments: 40 }).translate(0, 0, r) : new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 40 });
+
+      // Vertical prism from a plan polygon [[x, z]], edges eased by `r`.
+      function prismPlan(poly, y0, h, material, info, { r = 0.12, hole = null, along = "y", ...o } = {}) {
+        const pts = tidy(poly);
+        if (pts.length < 3) return null;
+        const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+        if (hole) shape.holes.push(new THREE.Path().absellipse(hole.x, -hole.z, hole.rx, hole.rz, 0, Math.PI * 2, true));
+        const geo = planarUV(softPrism(shape, h, Math.min(r, h / 2 - 0.01)).rotateX(-Math.PI / 2), along, grainOf(material));
+        return put(geo, material, [0, y0, 0], info, { solid: !hole, ...o });
       }
 
       // Prism along x from a cross-section polygon [[z, y]].
-      function prismSection(poly, x0, x1, material, info) {
-        if (poly.length < 3) return null;
-        const shape = new THREE.Shape(poly.map(([z, y]) => new THREE.Vector2(-z, y)));
-        const geo = new THREE.ExtrudeGeometry(shape, { depth: x1 - x0, bevelEnabled: false });
-        geo.rotateY(Math.PI / 2);
-        const mesh = new THREE.Mesh(geo, material);
-        mesh.position.x = x0;
-        return add(mesh, info);
+      function prismSection(poly, x0, x1, material, info, { r = 0.12, ...o } = {}) {
+        const pts = tidy(poly);
+        if (pts.length < 3) return null;
+        const shape = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(-z, y)));
+        const geo = planarUV(softPrism(shape, x1 - x0, Math.min(r, (x1 - x0) / 2 - 0.01)).rotateY(Math.PI / 2), "y", grainOf(material));
+        return put(geo, material, [x0, 0, 0], info, { solid: true, ...o });
       }
 
       // Plan outline of the inner skin at height y, pulled in by `inset`.
@@ -1100,33 +1394,39 @@
         for (let y = y0; y < y1; y += step) {
           const top = Math.min(y + step, y1);
           const poly = clipConvex(rect(x0, x1, z0, z1), planAt((y + top) / 2, -0.4));
-          if (poly.length >= 3 && Math.abs(signedArea(poly)) > 1) prismPlan(poly, y, top - y, m, info);
+          if (poly.length >= 3 && Math.abs(signedArea(poly)) > 1) prismPlan(poly, y, top - y, m, info, { r: 0 });
         }
       }
 
       // Low furniture: clipped to the floor outline (end-cap corners).
-      const planBox = (x0, x1, z0, z1, y0, h, m, info) => prismPlan(clipConvex(rect(x0, x1, z0, z1), PLAN), y0, h, m, info);
+// Between the wheel openings, the bottom 5.7″ stops short of the wall to make room for the tires.
+      const WELL = { x0: -52, x1: 45, z: 35.7, y: 5.7 };
+      const overWell = (x0, x1, z0, z1) => x0 > WELL.x0 && x1 < WELL.x1 && Math.max(Math.abs(z0), Math.abs(z1)) > WELL.z;
+      function planBox(x0, x1, z0, z1, y0, h, m, info, o) {
+        if (y0 < WELL.y && overWell(x0, x1, z0, z1)) {
+          const low = Math.min(h, WELL.y - y0), a = Math.max(z0, -WELL.z), b = Math.min(z1, WELL.z);
+          prismPlan(clipConvex(rect(x0, x1, a, b), PLAN), y0, low, m, info, { ...o, r: 0 });
+          if (h <= low) return null;
+          h -= low;
+          y0 += low;
+          o = { ...o, r: 0 };
+        }
+        return prismPlan(clipConvex(rect(x0, x1, z0, z1), PLAN), y0, h, m, info, o);
+      }
       // Tall furniture: clipped to the curved wall/roof section.
-      const tallBox = (x0, x1, z0, z1, y0, y1, m, info) => prismSection(clipConvex(rect(z0, z1, y0, y1), SECTION), x0, x1, m, info);
-
-      const box = (w, h, d, m, x, y, z, info) => {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-        mesh.position.set(x, y, z);
-        return add(mesh, info);
-      };
+function tallBox(x0, x1, z0, z1, y0, y1, m, info, o) {
+        const notched = y0 < WELL.y && overWell(x0, x1, z0, z1);
+        const face = !notched ? rect(z0, z1, y0, y1)
+          : z1 > 0 ? [[z0, y0], [WELL.z, y0], [WELL.z, WELL.y], [z1, WELL.y], [z1, y1], [z0, y1]]
+          : [[-WELL.z, y0], [z1, y0], [z1, y1], [z0, y1], [z0, WELL.y], [-WELL.z, WELL.y]];
+        return prismSection(clipConvex(face, SECTION), x0, x1, m, info, o);
+      }
 
       // Floor
-      const floorMesh = (() => {
-        const shape = new THREE.Shape(ringPoints(profile({ y: 0 }, 0)).map((p) => new THREE.Vector2(p[0], -p[2])));
-        const geo = new THREE.ShapeGeometry(shape);
-        geo.rotateX(-Math.PI / 2);
-        geo.translate(0, 0.05, 0);
-        return add(new THREE.Mesh(geo, floorMat), {
-          name: "Floor",
-          mat: "Wood-look vinyl plank",
-          desc: "Click a spot on the floor to walk there.",
-          walk: true
-        });
+      (() => {
+        const shape = new THREE.Shape(tidy(ringPoints(profile({ y: 0 }, 0)).map((p) => [p[0], -p[2]])).map(([x, y]) => new THREE.Vector2(x, y)));
+        const geo = planarUV(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), "x");
+        put(geo, floorMat, [0, 0.05, 0], { name: "Floor", mat: "Wood-look vinyl plank", desc: "Click a spot on the floor to walk there.", walk: true });
       })();
 
       // ── Rear: king bed (twin beds + centre conversion board) ──────────────────
@@ -1142,7 +1442,7 @@
       };
       [1, -1].forEach((s) => {
         prismPlan(clipConvex(twin(s), PLAN), 0, 16, woodMat, bedInfo);
-        prismPlan(clipConvex(twin(s), PLAN), 16, 7, beddingMat, bedInfo);
+        prismPlan(clipConvex(twin(s), PLAN), 16, 7, beddingMat, bedInfo, { r: 1.5 });
       });
       planBox(-140, -54.6, -16, 16, 0, 15, woodMat, bedInfo);
       planBox(-140, -54.6, -16, 16, 15, 1, woodMat, {
@@ -1150,13 +1450,57 @@
         mat: "Plywood",
         desc: "Spans the old aisle and nightstand to turn the twins into a king."
       });
-      planBox(-140, -54.6, -16, 16, 16, 6.5, infillMat, {
+      planBox(-140, -54.6, -16, 16, 16, 6.7, infillMat, {
         name: "Infill Cushion",
         mat: "Foam",
         desc: "Centre filler on top of the conversion board."
+      }, { r: 1.1 });
+
+      // Cloth as a height field with a little thickness: `edge` says how far a point is from the hem.
+      function sheet(nx, nz, at) {
+        const pos = [], idx = [], uv = [];
+        for (let j = 0; j <= nz; j++)
+          for (let i = 0; i <= nx; i++) {
+            const p = at(i / nx, j / nz);
+            pos.push(...p);
+            uv.push(p[0], p[2]);
+          }
+        for (let j = 0; j < nz; j++)
+          for (let i = 0; i < nx; i++) {
+            const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+            idx.push(a, c, b, b, c, d);
+          }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        return g;
+      }
+      // Mattress top under a point, dipping where the infill meets the twins.
+      const bedTop = (z) => 23 - 0.28 * Math.exp(-(((Math.abs(z) - 16) / 1.8) ** 2)) - (Math.abs(z) < 16 ? 0.22 : 0);
+      const drape = (x0, x1, lift, amp, seed, quilt = 0) =>
+        sheet(190, 380, (u, v) => {
+          const x = x0 + (x1 - x0) * u, zMax = Math.min(45.2, x < -110 ? 23.6 + Math.sqrt(Math.max(0, 22.6 ** 2 - (x + 110) ** 2)) : 45.2), z = zMax * (2 * v - 1);
+          const hem = Math.min(1, Math.min(u, 1 - u) * Math.abs(x1 - x0) / 1.6, Math.min(v, 1 - v) * 2 * zMax / 1.6);
+          const fold = noise2(x / 13 + seed, z / 7 + x / 30) * 0.6 + noise2(x / 5 + z / 9 + seed, z / 4.2) * 0.25 + Math.max(0, noise2((x + z) / 9 + seed, (x - z) / 26)) ** 2 * 1.1;
+          // Quilted blocks puff up between their stitch lines.
+          const q = (t) => Math.abs(Math.sin((t * Math.PI) / 5.2)) ** 0.45, puff = quilt * q(x - x0) * q(z);
+          const wav = 1 + 0.012 * noise2(z / 6 + seed, 3);
+          return [x0 + (x1 - x0) * u * wav, bedTop(z) + 0.12 + (lift + puff + fold * amp) * Math.sqrt(1 - (1 - hem) ** 2), z];
+        });
+      put(drape(-108, -67, 0.75, 0.8, 4, 0.62), blanketMat, [0, 0, 0], bedInfo);
+      put(drape(-117, -105.5, 1.5, 0.45, 12), pillowMat, [0, 0, 0], bedInfo); // sheet folded back over the blanket
+      // Pillows: pinched corners, a plump middle and a few creases towards them.
+      [-24, 24].forEach((z, n) => {
+        const half = (up) => sheet(56, 56, (u, v) => {
+          const a = 2 * u - 1, b = 2 * v - 1, pin = 1 - 0.1 * (1 - Math.abs(a) ** 2) * Math.abs(b) ** 3, pin2 = 1 - 0.1 * (1 - Math.abs(b) ** 2) * Math.abs(a) ** 3;
+          const t = ((1 - Math.abs(a) ** 2.6) * (1 - Math.abs(b) ** 2.6)) ** 0.5;
+          const crease = noise2(a * 3 + n * 7, b * 9) * 0.35 * Math.abs(b) + noise2(a * 8 + n, b * 3) * 0.2 * Math.abs(a);
+          return [(up ? 1 : -1) * a * 7.6 * pin2, (up ? 1 : -1) * t * (up ? 3.4 + crease : 1.7), b * 12.2 * pin];
+        });
+        for (const up of [true, false]) put(half(up), pillowMat, [-122.2, 25.3, z], bedInfo, { rot: [0, (n ? -1 : 1) * 0.05, 0.2] });
       });
-      planBox(-118, -68, -45, 45, 23, 1.2, blanketMat, bedInfo);
-      [-24, 24].forEach((z) => planBox(-131, -119, z - 11, z + 11, 23, 4, beddingMat, bedInfo));
 
       // ── Street side, rear → front ────────────────────────────────────────────
       tallBox(-66.1, -51, -47, -23, 0, 90, woodMat, {
@@ -1171,86 +1515,116 @@
       tallBox(L.bathDoor.x1, 16.9, -10.5, -9.5, 0, 90, woodMat, bathWallInfo);
       tallBox(L.bathDoor.x0, L.bathDoor.x1, -10.5, -9.5, L.bathDoor.h, 90, woodMat, bathWallInfo);
       tallBox(15.9, 16.9, -47, -10.5, 0, 90, woodMat, bathWallInfo);
+      // Door casing.
+      for (const x of [L.bathDoor.x0 - 0.9, L.bathDoor.x1 + 0.9]) box(1.7, L.bathDoor.h + 1.8, 0.35, frontMat, x, (L.bathDoor.h + 1.8) / 2, -9.4, bathWallInfo);
+      box(L.bathDoor.x1 - L.bathDoor.x0 + 3.5, 1.7, 0.35, frontMat, (L.bathDoor.x0 + L.bathDoor.x1) / 2, L.bathDoor.h + 0.9, -9.4, bathWallInfo, { along: "x" });
 
-      planBox(-51, -23.5, -47, -10.5, 0, 4, whiteMat, {
-        name: "Shower",
-        mat: "Fibreglass pan",
-        desc: "Shower stall at the rear of the bathroom."
-      });
-      tallBox(-51, -50, -47, -10.5, 4, 72, whiteMat, { name: "Shower Surround", mat: "ABS liner", desc: "" });
-      box(1.5, 1.5, 6, chromeMat, -48, 66, -24, { name: "Shower Head", mat: "Chrome", desc: "" });
+      // Shower: moulded pan with a curb, seamless surround, mixer and riser.
+      const showerInfo = { name: "Shower", mat: "Fibreglass pan", desc: "Shower stall at the rear of the bathroom." };
+      planBox(-51, -23.5, -47, -10.5, 0, 1.4, porcelainMat, showerInfo);
+      box(2.2, 4, 35.4, porcelainMat, -24.7, 2, -28.4, showerInfo, { r: 0.7 });
+      box(24.4, 4, 2, porcelainMat, -37.8, 2, -11.6, showerInfo, { r: 0.7 });
+      box(26.2, 6.4, 10.6, porcelainMat, -37.4, 9.1, -40.6, showerInfo, { r: 0.7 }); // ledge over the wheel well
+      box(26.2, 6.6, 0.6, porcelainMat, -37.4, 3.3, -35.3, showerInfo, { r: 0.2 });
+      put(lathe([[2, 0], [2, 0.12], [1.7, 0.2], [0.3, 0.08], [0, 0.08]], 36), chrome.in, [-37, 1.4, -28], showerInfo);
+      const surround = { name: "Shower Surround", mat: "ABS liner", desc: "" };
+      tallBox(-51, -50, -47, -10.5, 0.5, 72, white.in, surround);
+      box(26, 68, 0.4, white.in, -37.5, 38, -10.8, surround, { r: 0.15 });
+      for (const y of [28, 50]) box(0.8, 0.8, 34, white.in, -49.7, y, -28, surround, { r: 0.35 });
+      const showerHead = { name: "Shower Head", mat: "Chrome", desc: "" };
+      put(tube([[-50, 67, -24], [-47.5, 67.4, -24], [-45.6, 65.4, -24]], 0.36, { bend: 1.6 }), chrome.in, [0, 0, 0], showerHead);
+      put(lathe([[0, 0], [1.75, 0], [1.9, 0.15], [1.85, 0.5], [0.7, 1.4], [0.45, 2.1], [0, 2.1]], 40), chrome.in, [-44.7, 64.0, -24], showerHead, { rot: [0, 0, 0.62] });
+      put(lathe([[1.5, 0], [1.5, 0.15], [1.2, 0.3], [0, 0.3]], 32), chrome.in, [-50, 67, -24], showerHead, { rot: [0, 0, -Math.PI / 2] });
+      put(lathe([[2.5, 0], [2.5, 0.2], [2.2, 0.35], [0.95, 0.4], [0.85, 1.5], [0.6, 1.7], [0, 1.7]], 40), chrome.in, [-50, 44, -24], showerHead, { rot: [0, 0, -Math.PI / 2] });
+      box(0.5, 3, 0.6, chrome.in, -48.2, 45.2, -24, showerHead, { r: 0.2 });
+
       const shower = (function showerDoor() {
-        const z0 = -46.5, z1 = -10.6, w = z1 - z0, y0 = 4, y1 = 72;
-        const ribs = canvasTexture((g) => {
-          g.fillStyle = "#f3f4f2";
-          g.fillRect(0, 0, 512, 512);
-          for (let x = 0; x < 512; x += 16) {
-            g.fillStyle = "rgba(120,126,130,0.45)";
-            g.fillRect(x, 0, 2, 512);
-            g.fillStyle = "rgba(255,255,255,0.8)";
-            g.fillRect(x + 3, 0, 2, 512);
-          }
-        }, 1);
-        ribs.repeat.set(4, 1);
+        const z0 = -46.5, z1 = -10.9, w = z1 - z0, y0 = 4, y1 = 72;
         const info = { name: "Shower Door", mat: "Roll-up tambour (flexible plastic)", desc: "Encloses the shower; rolls aside toward the wall.", action: "shower" };
         const group = new THREE.Group();
         group.position.set(-23.7, 0, z0);
         scene.add(group);
-        const panel = new THREE.Mesh(new THREE.BoxGeometry(0.6, y1 - y0, w), mat(0xffffff, 0.45, 0, { map: ribs, transparent: true, opacity: 0.9 }));
-        panel.position.set(0, (y0 + y1) / 2, w / 2);
-        add(panel, info, group);
-        const pull = add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 10, 0.8), chromeMat), info, group);
-        box(1.6, 3, w + 1, whiteMat, -23.7, y1 + 1.5, (z0 + z1) / 2, info); // top track
+        const slatMat = inM({ color: 0xf0f1ee, roughness: 0.38 });
+        // Interlocking slats; closing pays them out of the roll at the wall.
+        const n = 36, pitch = w / n, slat = roundedBox(0.5, y1 - y0, pitch * 1.03, 0.2, 2);
+        const slats = Array.from({ length: n }, () => put(slat, slatMat, [0, (y0 + y1) / 2, 0], info, { parent: group }));
+        const roll = put(new THREE.CylinderGeometry(1, 1, y1 - y0, 32), slatMat, [0, (y0 + y1) / 2, 1.2], info, { parent: group });
+        const pull = put(roundedBox(1.3, 10, 0.9, 0.3, 3), chrome.in, [0, 0, 0], info, { parent: group });
+        box(1.6, 2.4, w + 1, white.in, -23.7, y1 + 1.2, (z0 + z1) / 2, info, { r: 0.3 }); // top track
         const state = { t: 0, target: 0 };
         function update() {
-          const k = 1 - 0.85 * state.t; // rolled up to 15% of its width against the wall
-          panel.scale.z = k;
-          panel.position.z = (w * k) / 2;
-          pull.position.set(0.6, 40, w * k - 0.6);
+          const end = w * (1 - 0.88 * state.t);
+          slats.forEach((s, j) => {
+            const z = end - (j + 0.5) * pitch;
+            s.visible = z > 0.4;
+            s.position.z = Math.max(0.4, z);
+          });
+          const stored = slats.filter((s) => !s.visible).length * pitch * 0.5;
+          roll.scale.set(Math.sqrt(0.5 + stored / Math.PI), 1, Math.sqrt(0.5 + stored / Math.PI));
+          pull.position.set(0.55, 40, end - 0.5);
         }
         update();
         return { state, update };
       })();
 
-      planBox(-23.5, 15.9, -47, -32, 0, 31, woodMat, {
-        name: "Lavatory",
-        mat: "Vanity cabinet",
-        desc: "Vanity with sink along the street wall of the bath."
-      });
-      planBox(-23.5, 15.9, -47, -31.5, 31, 1.5, counterMat, { name: "Lavatory Counter", mat: "Solid surface", desc: "" });
-      (function sink() {
-        const s = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.6, 24), whiteMat);
-        s.scale.set(1, 1, 0.8);
-        s.position.set(-8, 32.8, -39);
-        add(s, { name: "Lavatory Sink", mat: "Porcelain", desc: "" });
-      })();
-      tallBox(-16, 8, -47, -44, 44, 68, mat(0xc4ccd2, 0.15, 0.6), {
-        name: "Medicine Cabinet",
-        mat: "Mirror door",
-        desc: ""
-      });
+      // Vanity with a bowl let into the counter.
+      const basin = { x: -8, z: -39, rx: 6.6, rz: 5 };
+      const vanityInfo = { name: "Lavatory", mat: "Vanity cabinet", desc: "Vanity with sink along the street wall of the bath." };
+      planBox(-23.5, 15.9, -47, -32, 0, 24, woodMat, vanityInfo);
+      planBox(-23.5, 15.9, -47, -32, 24, 7, woodMat, vanityInfo, { hole: basin });
+      planBox(-23.5, 15.9, -47, -31.5, 31, 1.5, counterMat, { name: "Lavatory Counter", mat: "Solid surface", desc: "" }, { hole: basin, r: 0.4 });
+      const basinInfo = { name: "Lavatory Sink", mat: "Porcelain", desc: "" };
+      const bowl = put(lathe([[0, -6.3], [0.8, -6.3], [3.4, -5.8], [5.3, -4], [6.1, -1.6], [6.45, 0.1], [6.8, 0.42], [7.3, 0.4], [7.5, 0.05]].reverse(), 64), porcelainMat, [basin.x, 32.5, basin.z], basinInfo);
+      bowl.scale.set(1, 1, basin.rz / basin.rx);
+      put(lathe([[0.95, 0], [0.95, 0.12], [0.7, 0.2], [0, 0.14]], 28), chrome.in, [basin.x, 26.35, basin.z], basinInfo);
+      // Single-lever mixer, shared shape for both sinks: `reach` is where the spout ends.
+      function mixer(x, y, z, reach, height, info, dir) {
+        put(lathe([[1.25, 0], [1.25, 0.15], [1.0, 0.4], [0.8, 0.6], [0.8, 2.2], [0.7, 2.4], [0, 2.4]], 36), chrome.in, [x, y, z], info);
+        const a = [];
+        for (let j = 0; j <= 16; j++) {
+          const t = (j / 16) * Math.PI;
+          a.push(new V3(x, y + height - reach / 2 + (reach / 2) * Math.sin(t), z + (dir * reach * (1 - Math.cos(t))) / 2));
+        }
+        const pts = [new V3(x, y + 2, z), ...a, new V3(x, y + height - reach / 2 - 1.4, z + dir * reach)];
+        put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "centripetal"), 64, 0.42, 16), chrome.in, [0, 0, 0], info);
+        put(lathe([[0.52, 0], [0.52, 0.7], [0.4, 0.7], [0.4, 0.1], [0, 0.1]], 24), chrome.in, [x, y + height - reach / 2 - 2, z + dir * reach], info);
+        put(tube([[x + 0.6, y + 1.7, z], [x + 1.7, y + 2.0, z], [x + 3.4, y + 2.8, z]], 0.24, { bend: 0.7 }), chrome.in, [0, 0, 0], info);
+      }
+      mixer(basin.x, 32.5, -44.6, 4.6, 6.4, basinInfo, 1);
+      const cabinet = { name: "Medicine Cabinet", mat: "Mirror door", desc: "" };
+      tallBox(-16, 8, -47, -44, 44, 68, frontMat, cabinet, { r: 0.2 });
+      box(22.6, 14.4, 0.25, mirrorMat, -4, 51.8, -43.85, cabinet, { r: 0.08 });
 
       (function toilet() {
         const info = { name: "Toilet", mat: "Porcelain", desc: "Tank against the bath's front wall, bowl toward the rear — as drawn on the floorplan." };
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 6.5, 14, 24), whiteMat);
-        base.position.set(4, 7, -19.5);
-        base.scale.set(1.25, 1, 1);
-        add(base, info);
-        const seat = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 1.5, 24), whiteMat);
-        seat.position.set(4, 15, -19.5);
-        seat.scale.set(1.3, 1, 1);
-        add(seat, info);
-        box(6, 14, 15, whiteMat, 12.5, 17, -19.5, info);
+        const oval = (pts, y, m, sx = 1.28) => put(lathe(pts, 64), m, [4, y, -19.5], info).scale.set(sx, 1, 1);
+        oval([[0, 0], [5.6, 0], [5.8, 0.3], [5.4, 1.2], [4.4, 4], [4.3, 7], [5.4, 10.4], [6.9, 12.8], [7.2, 13.9], [6.9, 14.3], [0, 14.3]], 0, porcelainMat);
+        oval([[4.8, 0], [7.4, 0], [7.6, 0.25], [7.6, 0.7], [7.2, 1.0], [5.0, 1.0], [4.7, 0.7], [4.8, 0]], 14.35, white.in);
+        oval([[0, 0], [7.4, 0], [7.6, 0.2], [7.5, 0.55], [6.6, 0.85], [0, 1.05]], 15.4, white.in);
+        box(6, 14.4, 15, porcelainMat, 12.5, 17.2, -19.5, info, { r: 1.1 });
+        box(6.5, 1.3, 15.6, porcelainMat, 12.4, 25, -19.5, info, { r: 0.5 });
+        put(tube([[9.3, 21.6, -24.6], [8.7, 21.6, -24.6], [8.7, 21.4, -21.8]], 0.24, { bend: 0.4 }), chrome.in, [0, 0, 0], info);
+        for (const s of [-1, 1]) put(new THREE.CylinderGeometry(0.4, 0.4, 1.8, 16), chrome.in, [11.2, 15.4, -19.5 + s * 3], info, { rot: [Math.PI / 2, 0, 0] });
       })();
 
+      // Fridge column.
       tallBox(17.5, 43, -47, -16, 0, 90, woodMat, {
         name: "Refrigerator Cabinet",
         mat: "Laminate + Norcold fridge",
         desc: "Full-height column — fridge below, cupboard above."
       });
-      box(23, 26, 0.6, mat(0xd8bb92, 0.6, 0.0), 30, 15, -15.7, { name: "Refrigerator Door (lower)", mat: "Wood panel insert", desc: "" });
-      box(23, 26, 0.6, mat(0xd8bb92, 0.6, 0.0), 30, 43, -15.7, { name: "Refrigerator Door (upper)", mat: "Wood panel insert", desc: "" });
-      box(0.6, 15, 26, screenMat, 43.3, 47, -28, { name: "TV", mat: "Wall-mounted monitor", desc: "On the front face of the fridge column." });
+      box(24.4, 56, 0.5, black.in, 30, 29, -15.85, { name: "Refrigerator", mat: "Norcold", desc: "" }, { r: 0.15 });
+      [[15, "lower"], [43, "upper"]].forEach(([y, which]) => {
+        const info = { name: `Refrigerator Door (${which})`, mat: "Wood panel insert", desc: "" };
+        box(23.4, 26.6, 1.3, black.in, 30, y, -15.1, info, { r: 0.35 });
+        box(21.6, 24.8, 0.3, frontMat, 30, y, -14.45, info, { r: 0.1 });
+        const hy = which === "lower" ? 24 : 34.5;
+        put(tube([[0, -3.2, 0], [0, -3.2, 1.2], [0, 3.2, 1.2], [0, 3.2, 0]], 0.33, { bend: 0.6 }), chrome.in, [20.4, hy, -14.4], info);
+      });
+      box(4.2, 0.9, 0.12, chrome.in, 38, 54.4, -14.28, { name: "Refrigerator", mat: "Norcold", desc: "" }, { r: 0.05 });
+      const tv = { name: "TV", mat: "Wall-mounted monitor", desc: "On the front face of the fridge column." };
+      box(1.1, 15, 26, black.in, 43.75, 47, -28, tv, { r: 0.25 });
+      box(0.1, 14, 25.1, darkGlassMat, 44.3, 47.2, -28, tv, { r: 0.04 });
 
       prismPlan(clipConvex([[43, -47], [63.4, -47], [44, -18], [43, -18]], PLAN), 0, 29, woodMat, {
         name: "End Table",
@@ -1261,7 +1635,7 @@
         name: "End Table Top",
         mat: "Solid surface",
         desc: ""
-      });
+      }, { r: 0.35 });
       overhead(43, 88, -47, -30, 58, woodMat, { name: "Overhead Locker", mat: "Laminate", desc: "" });
 
       // ── Curb side, rear → front ──────────────────────────────────────────────
@@ -1274,13 +1648,85 @@
         mat: "Base cabinets",
         desc: "Galley run from the pantry to the entry door."
       });
-      planBox(-15.3, 43, 23.5, 47, 34, 1.5, counterMat, { name: "Galley Counter", mat: "Solid surface", desc: "" });
-      box(22, 0.6, 14, whiteMat, 0, 35.8, 34, { name: "Sink Cover", mat: "Cutting board cover", desc: "" });
-      box(24.6, 32, 1, blackMat, 30.6, 17, 23.6, { name: "Range / Oven", mat: "Atwood 3-burner", desc: "" });
-      box(24.6, 0.8, 21, blackMat, 30.6, 35.8, 34.5, { name: "Cooktop", mat: "Glass cover", desc: "" });
+      planBox(-15.3, 43, 23.3, 47, 34, 1.5, counterMat, { name: "Galley Counter", mat: "Solid surface", desc: "" }, { r: 0.45 });
+      box(58.2, 3.2, 0.6, counterMat, 13.9, 37, 45.2, { name: "Galley Counter", mat: "Solid surface", desc: "Backsplash." }, { r: 0.2 });
+      const boardInfo = { name: "Sink Cover", mat: "Cutting board cover", desc: "" };
+      box(24, 0.35, 16, steelMat, 0, 35.62, 34, boardInfo, { r: 0.15 }); // sink rim
+      box(22, 0.85, 14, inM({ color: 0xf2f0ea, roughness: 0.55 }), 0, 36.15, 34, boardInfo, { r: 0.3 });
+      put(tube([[-9.6, 0, -5.6], [9.6, 0, -5.6], [9.6, 0, 5.6], [-9.6, 0, 5.6], [-9.6, 0, -5.4]], 0.16, { bend: 1 }), inM({ color: 0xc9c5ba, roughness: 0.7 }), [0, 36.54, 34], boardInfo).scale.y = 0.3;
+
+      // Range: oven door with its window and rail, control strip, glass-lidded cooktop.
+      const range = { name: "Range / Oven", mat: "Atwood 3-burner", desc: "" };
+      box(24.6, 32.4, 1, black.in, 30.6, 17.4, 23.6, range, { r: 0.2 });
+      box(23.6, 21.5, 0.9, black.in, 30.6, 14.2, 22.9, range, { r: 0.3 });
+      const oven = { name: "Oven", mat: "Atwood oven", desc: "" };
+      box(17.6, 9, 0.2, darkGlassMat, 30.6, 14, 22.42, oven, { r: 0.08 });
+      put(tube([[-9.4, 0, 0], [-9.4, 0, -1.7], [9.4, 0, -1.7], [9.4, 0, 0]], 0.42, { bend: 0.8 }), chrome.in, [30.6, 22.4, 22.6], oven);
+      box(23.6, 5.4, 0.5, steelMat, 30.6, 29.4, 23.05, range, { r: 0.2 });
+      const knobGeo = lathe([[1.05, 0], [1.05, 0.15], [0.86, 0.3], [0.78, 1.15], [0.66, 1.28], [0, 1.28]], 36);
+      [22.5, 27.5, 33.5, 38.5].forEach((x) => {
+        put(knobGeo, black.in, [x, 29.5, 22.8], range, { rot: [-Math.PI / 2, 0, 0] });
+        box(0.14, 0.72, 0.06, white.in, x, 29.86, 21.5, range, { r: 0.02 });
+      });
+      const cooktop = { name: "Cooktop", mat: "Glass cover", desc: "" };
+      box(24.6, 0.5, 21, steelMat, 30.6, 35.75, 34.5, cooktop, { r: 0.18 });
+// Three burners with their grates, seen through the smoked glass lid.
+      const ironMat = inM({ color: 0x1b1c1e, roughness: 0.55, metalness: 0.4 });
+      [[24.4, 32, 1.7], [36.8, 32, 1.7], [30.6, 39.6, 1.35]].forEach(([x, z, r]) => {
+        put(lathe([[r + 1.5, 0], [r + 1.4, 0.12], [r + 0.5, 0.06], [r + 0.3, 0.06]], 40), chrome.in, [x, 36, z], cooktop);
+        put(lathe([[r + 0.2, 0], [r + 0.2, 0.3], [r, 0.38], [r, 0.55], [r - 0.15, 0.62], [0, 0.62]], 40), ironMat, [x, 36, z], cooktop);
+        for (let j = 0; j < 4; j++) {
+          const a = (j * Math.PI) / 2 + Math.PI / 4, c = Math.cos(a), d = Math.sin(a);
+          put(tube([[c * 0.9, 0.95, d * 0.9], [c * (r + 2.1), 0.95, d * (r + 2.1)], [c * (r + 2.3), 0, d * (r + 2.3)]], 0.13, { bend: 0.3, sides: 8 }), ironMat, [x, 36, z], cooktop);
+        }
+        put(new THREE.TorusGeometry(r + 1.1, 0.12, 8, 48).rotateX(Math.PI / 2), ironMat, [x, 36.95, z], cooktop);
+      });
+      const lidMat = inM({ color: 0x0b0c0d, roughness: 0.05, transparent: true, opacity: 0.45, depthWrite: false });
+      box(23.8, 0.28, 20.2, lidMat, 30.6, 37.4, 34.5, cooktop, { r: 0.12 });
+      put(tube([[-11.9, 0, -10.1], [11.9, 0, -10.1], [11.9, 0, 10.1], [-11.9, 0, 10.1], [-11.9, 0, -9.9]], 0.2, { bend: 0.6, sides: 10 }), chrome.in, [30.6, 37.4, 34.5], cooktop);
+      for (const x of [19.2, 42]) for (const z of [25.4, 43.6]) put(lathe([[0.4, 0], [0.4, 1.3], [0, 1.3]], 16), black.in, [x, 36, z], cooktop);
+      for (const x of [22, 39.2]) put(new THREE.CylinderGeometry(0.4, 0.4, 2.2, 20), chrome.in, [x, 37.3, 44.8], cooktop, { rot: [0, 0, Math.PI / 2] });
+
+      // Microwave, let into the pantry's side.
       const microwaveInfo = { name: "Microwave", mat: "Built into the pantry side panel", desc: "Faces the galley counter, leaving the countertop free." };
-      box(0.8, 11, 15, mat(0x9aa2a8, 0.25, 0.9), -14.9, 50.5, 33, microwaveInfo);
-      box(22, 3, 12, blackMat, 30.6, 55, 34, { name: "Range Hood", mat: "Vent fan", desc: "" });
+      box(0.9, 11, 15, steelMat, -14.9, 50.5, 33, microwaveInfo, { r: 0.25 });
+      box(0.4, 8.4, 9.9, darkGlassMat, -14.35, 50.5, 31.1, microwaveInfo, { r: 0.15 });
+      put(tube([[0, -3.3, 0], [0.95, -3.3, 0], [0.95, 3.3, 0], [0, 3.3, 0]], 0.25, { bend: 0.4 }), chrome.in, [-14.4, 50.5, 36.5], microwaveInfo);
+      const keypad = kit.drawn(256, 768, (g, w, h) => {
+        g.fillStyle = "#121315";
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = "#04140d";
+        g.fillRect(24, 28, w - 48, 110);
+        g.fillStyle = "#54f0b0";
+        g.font = "84px 'Share Tech Mono', monospace";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText("12:00", w / 2, 88);
+        g.font = "600 46px 'IBM Plex Sans', sans-serif";
+        ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", ""].forEach((t, i) => {
+          const x = 52 + (i % 3) * 76, y = 230 + Math.floor(i / 3) * 104;
+          g.fillStyle = "#26292c";
+          g.beginPath();
+          g.roundRect(x - 31, y - 38, 62, 76, 10);
+          g.fill();
+          g.fillStyle = "#c9ced2";
+          g.fillText(t, x, y + 3);
+        });
+        g.fillStyle = "#1f6e4c";
+        g.beginPath();
+        g.roundRect(21, 650, w - 42, 84, 12);
+        g.fill();
+        g.fillStyle = "#e9fff5";
+        g.fillText("START", w / 2, 695);
+      });
+      put(new THREE.PlaneGeometry(2.8, 8.4), inM({ map: keypad, roughness: 0.25 }), [-14.41, 50.5, 38.6], microwaveInfo, { rot: [0, Math.PI / 2, 0], shadow: false });
+
+      const hood = { name: "Range Hood", mat: "Vent fan", desc: "" };
+      box(22, 2.4, 12, black.in, 30.6, 55.4, 34, hood, { r: 0.35 });
+      box(22.4, 0.7, 1, steelMat, 30.6, 54.6, 27.9, hood, { r: 0.2 });
+      for (let j = 0; j < 14; j++) box(0.5, 0.25, 6.6, steelMat, 24 + j * 0.95, 54.15, 34.6, hood, { r: 0.08 });
+      const lampMat = inM({ color: 0xfff6e6, roughness: 0.4, emissive: 0xffeed8, emissiveIntensity: 7 });
+      box(3, 0.3, 4, lampMat, 39, 54.15, 34.6, hood, { r: 0.1, shadow: false });
       overhead(-15.3, L.entryDoor.x0 - 1, 30, 47, 58, woodMat, { name: "Overhead Locker", mat: "Laminate", desc: "" });
 
       // ── Front: U-dinette ─────────────────────────────────────────────────────
@@ -1289,22 +1735,26 @@
         mat: "Painted plywood benches",
         desc: "Converted from the factory front dinette — benches wrap the front cap."
       };
-      planBox(88.8, 140, -47, -21, 0, 18, benchMat, dinetteInfo);
-      planBox(88.8, 140, 21, 47, 0, 18, benchMat, dinetteInfo);
-      planBox(116, 140, -21, 21, 0, 18, benchMat, dinetteInfo);
-      box(31.6, 1.6, 42, tableMat, 102.4, 28, 0, {
-        name: "Dinette Table",
-        mat: "Reclaimed wood top",
-        desc: "31⅝″ × 42″ (from the floorplan) on a pedestal."
-      });
-      (function pedestal() {
-        const p = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 27, 16), chromeMat);
-        p.position.set(102.4, 13.5, 0);
-        add(p, { name: "Table Pedestal", mat: "Chrome", desc: "" });
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 0.8, 24), chromeMat);
-        base.position.set(102.4, 0.4, 0);
-        add(base, { name: "Table Pedestal", mat: "Chrome", desc: "" });
-      })();
+      planBox(88.8, 140, -47, -21.4, 0, 17.1, benchMat, dinetteInfo);
+      planBox(88.8, 140, 21.4, 47, 0, 17.1, benchMat, dinetteInfo);
+      planBox(116.4, 140, -21.4, 21.4, 0, 17.1, benchMat, dinetteInfo);
+      // Seat tops overhang the bases a touch, with eased edges and a finger hole to lift them.
+      const seatTop = (x0, x1, z0, z1, hx, hz) => {
+        planBox(x0, x1, z0, z1, 17.15, 0.85, benchMat, dinetteInfo, { r: 0.32 });
+        put(lathe([[0.75, 0], [0.75, 0.03], [0, 0.03]], 28), recess.in, [hx, 18, hz], dinetteInfo, { shadow: false });
+      };
+      seatTop(88.4, 140, -47, -21.05, 102, -24.5);
+      seatTop(88.4, 140, 21.05, 47, 102, 24.5);
+      seatTop(116, 140, -20.95, 20.95, 119.5, 0);
+      const tableInfo = { name: "Dinette Table", mat: "Reclaimed wood top", desc: "31⅝″ × 42″ (from the floorplan) on a pedestal." };
+      const boardW = 31.6 / 5;
+      for (let j = 0; j < 5; j++) {
+        // Boards run the 42″ way; each is cut from a different stretch of timber.
+        const g = planarUV(roundedBox(boardW - 0.06, 1.6, 42, 0.16, 3), "z", { offset: [j * 11.3, 3.25 + 6.5 * (j % 4)] });
+        put(g, tableMat, [102.4 - 15.8 + boardW * (j + 0.5), 28, 0], tableInfo);
+      }
+      const pedestal = { name: "Table Pedestal", mat: "Chrome", desc: "" };
+      put(lathe([[5.2, 0], [5.2, 0.25], [4.8, 0.6], [2.4, 0.95], [1.75, 1.5], [1.6, 2.4], [1.6, 25.6], [1.75, 25.9], [4.6, 26.6], [4.9, 27.1], [0, 27.1]], 56), chrome.in, [102.4, 0.08, 0], pedestal);
       // U of lockers around the dinette: both sides plus a run across the front cap, above the window.
       const dinetteLocker = { name: "Overhead Locker", mat: "Laminate", desc: "Wraps the front cap above the dinette." };
       overhead(88.8, 140, -47, -32, 58, woodMat, dinetteLocker);
@@ -1314,22 +1764,20 @@
       // ── Cabinet fronts, handles and small fittings ───────────────────────────
       // Lowest point of the curved ceiling above an aisle-facing face at |z|, minus a margin.
       const yTop = (z) => L.shoulderY + (L.crownY - L.shoulderY) * Math.sqrt(Math.max(0, 1 - (z / L.halfWid) ** 2)) - 2.5;
+      const pullGeo = tube([[0, -1.75, 0], [0, -1.75, 1.05], [0, 1.75, 1.05], [0, 1.75, 0]], 0.2, { bend: 0.42 });
 
       // Door panels proud of a cabinet face. axis "z": face plane z = at, panels span x; axis "x": the reverse.
       function fronts(axis, at, dir, a0, a1, y0, y1, n, handleAt = "mid") {
-        const w = (a1 - a0) / n;
+        const w = (a1 - a0) / n, face = (o) => at + dir * o;
+        const slab = (pw, ph, t, m, c, y, o, opt) => (axis === "z" ? box(pw, ph, t, m, c, y, face(o), null, opt) : box(t, ph, pw, m, face(o), y, c, null, opt));
+        slab(a1 - a0 - 0.5, y1 - y0 - 0.5, 0.1, recess.in, (a0 + a1) / 2, (y0 + y1) / 2, 0.03, { r: 0.02, shadow: false }); // shadow gap
         for (let j = 0; j < n; j++) {
-          const c = a0 + w * (j + 0.5), pw = w - 0.6, ph = y1 - y0 - 0.6, yc = (y0 + y1) / 2;
+          const c = a0 + w * (j + 0.5), pw = w - 0.55, ph = y1 - y0 - 0.55, yc = (y0 + y1) / 2;
           const hc = n === 1 ? c + pw / 2 - 2 : j % 2 ? c - pw / 2 + 1.6 : c + pw / 2 - 1.6;
-          const hy = handleAt === "top" ? y1 - 2.5 : handleAt === "bottom" ? y0 + 2.5 : yc;
-          const [pOff, hOff] = [at + dir * 0.25, at + dir * 0.8];
-          if (axis === "z") {
-            box(pw, ph, 0.5, frontMat, c, yc, pOff, null);
-            box(0.6, 3.5, 0.6, chromeMat, hc, hy, hOff, null);
-          } else {
-            box(0.5, ph, pw, frontMat, pOff, yc, c, null);
-            box(0.6, 3.5, 0.6, chromeMat, hOff, hy, hc, null);
-          }
+          const hy = handleAt === "top" ? y1 - 2.9 : handleAt === "bottom" ? y0 + 2.7 : yc;
+          slab(pw, ph, 0.7, frontMat, c, yc, 0.42, { r: 0.17 });
+          const rot = axis === "z" ? [0, dir > 0 ? 0 : Math.PI, 0] : [0, (dir * Math.PI) / 2, 0];
+          put(pullGeo, nickelMat, axis === "z" ? [hc, hy, face(0.72)] : [face(0.72), hy, hc], null, { rot });
         }
       }
       fronts("z", -23, 1, -66.1, -51, 2, 72, 1); // street wardrobe
@@ -1337,8 +1785,8 @@
       fronts("z", 24, -1, -51.5, -25.9, 2, 72, 2); // curb wardrobe
       fronts("z", 24, -1, -25.9, -15.3, 2, 44, 1, "top"); // pantry
       fronts("z", 24, -1, -25.9, -15.3, 46, yTop(24), 1, "bottom");
-      fronts("z", 23.5, -1, -15.3, 18, 3, 24, 2, "top"); // galley base
-      fronts("z", 23.5, -1, -15.3, 18, 25, 33, 2);
+      fronts("z", 24, -1, -15.3, 18, 3, 24, 2, "top"); // galley base
+      fronts("z", 24, -1, -15.3, 18, 25, 33, 2);
       fronts("z", 30, -1, -15.3, 43, 58.5, yTop(30), 3, "bottom"); // galley locker
       fronts("z", -30, 1, 43, 88, 58.5, yTop(30), 2, "bottom"); // street locker
       fronts("z", -32, 1, 88.8, 99, 58.5, 63, 1, "bottom"); // dinette lockers
@@ -1346,58 +1794,92 @@
       fronts("x", 112, -1, -22, 22, 58.5, 63, 2, "bottom");
       fronts("z", -32, 1, -23.5, 15.9, 3, 29, 2, "top"); // vanity
       fronts("x", -54.6, 1, -16, 16, 2, 14, 2, "top"); // bed base
-      box(0.8, 8, 0.8, chromeMat, 19.5, 24, -15.2, null); // fridge handles
-      box(0.8, 8, 0.8, chromeMat, 19.5, 36, -15.2, null);
 
-      // Range: oven window, handle, knobs. Microwave door and keypad.
-      box(18, 9, 0.4, darkGlassMat, 30.6, 14, 23.0, { name: "Oven", mat: "Atwood oven", desc: "" });
-      box(18, 0.8, 0.8, chromeMat, 30.6, 22.5, 22.6, null);
-      [22.5, 27.5, 33.5, 38.5].forEach((x) => {
-        const k = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 1, 12), blackMat);
-        k.rotation.x = Math.PI / 2;
-        k.position.set(x, 29.5, 22.8);
-        add(k, null);
-      });
-      box(0.3, 7.5, 9.5, darkGlassMat, -14.4, 50.5, 31, microwaveInfo);
-      box(0.3, 8.5, 2.6, blackMat, -14.4, 50.5, 38.3, microwaveInfo);
+      mixer(2, 35.5, 43.4, 6.4, 10, { name: "Galley Faucet", mat: "Chrome", desc: "" }, -1);
 
-      // Faucet behind the sink.
-      (function faucet() {
-        const info = { name: "Galley Faucet", mat: "Chrome", desc: "" };
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 7, 12), chromeMat);
-        post.position.set(2, 39, 43.5);
-        add(post, info);
-        box(0.9, 0.9, 6, chromeMat, 2, 42.2, 40.8, info);
+      // Mini blinds, half raised, in the galley window: curved slats on ladder cords.
+      (function blinds() {
+        const info = { name: "Mini Blinds", mat: "Vinyl slats", desc: "" };
+        const slat = sheet(2, 6, (u, v) => [(u - 0.5) * 16, 0.13 * Math.cos((v - 0.5) * 2.4) + (v - 0.5) * -0.42, (v - 0.5) * 1.05]);
+        const m = inM({ color: 0xf1f0ea, roughness: 0.45, side: THREE.DoubleSide });
+        const zAt = (y) => onShell("curb", 4, y, 0).z - 1.35;
+        for (let y = 49.4; y <= 57.2; y += 0.72) put(slat, m, [4, y, zAt(y)], info);
+        for (const x of [-2, 4, 10]) put(tube([[x, 49, zAt(49)], [x, 58, zAt(58)]], 0.045, { step: 2, sides: 6 }), white.in, [0, 0, 0], info);
+        box(16.4, 1.3, 1.5, white.in, 4, 58.1, zAt(58.1) - 0.1, info, { r: 0.2 });
+        box(16, 0.55, 0.9, white.in, 4, 48.8, zAt(48.8), info, { r: 0.2 });
       })();
-
-      // Mini blinds, half raised, in the galley window.
-      for (let y = 50; y <= 57; y += 1) box(16, 0.25, 1.2, whiteMat, 4, y, 42.6 - (y - 50) * 0.25, null);
-      box(16.4, 1.4, 1.6, whiteMat, 4, 58.2, 40.4, { name: "Mini Blinds", mat: "Vinyl slats", desc: "" });
 
       // Fire extinguisher and entry mat by the door.
       (function smallThings() {
-        const ext = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 13, 16), mat(0xc4161c, 0.35, 0.1));
-        ext.position.set(43.8, 10, 26);
-        add(ext, { name: "Fire Extinguisher", mat: "Dry chemical", desc: "Mounted at the end of the galley by the door." });
-        box(1, 2, 1, blackMat, 43.8, 17.5, 26, null);
-        box(24, 0.4, 14, mat(0x2f3a40, 0.95, 0), (L.entryDoor.x0 + L.entryDoor.x1) / 2, 0.25, 36, { name: "Entry Mat", mat: "Rubber-backed rug", desc: "" });
+        const ext = { name: "Fire Extinguisher", mat: "Dry chemical", desc: "Mounted at the end of the galley by the door." };
+        const red = inM({ color: 0xb80f14, roughness: 0.22, clearcoat: 0.8, clearcoatRoughness: 0.08 }), at = [45, 3.5, 26];
+        put(lathe([[0, 0], [1.4, 0], [1.68, 0.25], [1.7, 0.8], [1.7, 10.6], [1.5, 11.8], [0.8, 12.7], [0.55, 13], [0.55, 13.4], [0, 13.4]], 48), red, at, ext);
+        put(lathe([[0.72, 0], [0.72, 1], [0.6, 1.2], [0, 1.2]], 24), chrome.in, [at[0], 16.7, at[2]], ext);
+        box(0.6, 0.35, 3.2, black.in, at[0], 18.5, at[2] - 0.9, ext, { r: 0.12, rot: [0.22, 0, 0] });
+        box(0.6, 0.3, 2.8, black.in, at[0], 17.8, at[2] - 0.9, ext, { r: 0.12, rot: [-0.08, 0, 0] });
+        put(tube([[at[0], 17.2, at[2] + 0.5], [at[0], 17.2, at[2] + 2.3], [at[0], 7, at[2] + 2.2]], 0.3, { bend: 1.4 }), black.in, [0, 0, 0], ext);
+        put(lathe([[0.62, 0], [0.62, 0.3], [0, 0.3]], 24), white.in, [at[0] + 0.6, 17.3, at[2]], ext, { rot: [0, 0, -Math.PI / 2] });
+        const label = kit.drawn(512, 512, (g, w) => {
+          g.fillStyle = "#f3f1ea";
+          g.fillRect(0, 0, w, w);
+          g.fillStyle = "#b80f14";
+          g.fillRect(0, 0, w, 120);
+          g.fillStyle = "#fff";
+          g.font = "700 84px Rajdhani, sans-serif";
+          g.textAlign = "center";
+          g.fillText("ABC", w / 2, 88);
+          g.fillStyle = "#333";
+          for (let j = 0; j < 9; j++) g.fillRect(50, 160 + j * 36, 280 + ((j * 97) % 130), 12);
+        });
+        put(new THREE.CylinderGeometry(1.715, 1.715, 5, 32, 1, true, 0.6, 1.9), inM({ map: label, roughness: 0.4 }), [at[0], 9.4, at[2]], ext, { shadow: false });
+        const matInfo = { name: "Entry Mat", mat: "Rubber-backed rug", desc: "" }, mx = (L.entryDoor.x0 + L.entryDoor.x1) / 2;
+        box(24, 0.35, 14, gasket.in, mx, 0.25, 36, matInfo, { r: 0.15 });
+        box(22.6, 0.4, 12.6, rugMat, mx, 0.4, 36, matInfo, { r: 0.18, along: "x" });
       })();
 
       // ── Ceiling ──────────────────────────────────────────────────────────────
-      box(26, 2, 22, whiteMat, -4, 76, 0, { name: "A/C Ceiling Shroud", mat: "Rooftop A/C", desc: "" });
-      box(14, 0.3, 8, blackMat, -4, 74.9, 0, null);
-      [[60, 0], [-40, 0], [100, 0]].forEach(([x, z]) => {
-        const l = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.8, 20), mat(0xfff8e8, 0.4, 0, { emissive: 0xfff1dc, emissiveIntensity: 0.6 }));
-        l.position.set(x, 76.5, z);
-        add(l, { name: "Ceiling Light", mat: "12V LED", desc: "" });
+      const shroud = { name: "A/C Ceiling Shroud", mat: "Rooftop A/C", desc: "" };
+      box(26, 2.6, 22, white.in, -4, 75.9, 0, shroud, { r: 0.9 });
+      box(15, 0.2, 9, recess.in, -4, 74.62, 0, shroud, { r: 0.05, shadow: false });
+      for (let j = 0; j < 9; j++) box(14.6, 0.16, 0.9, white.in, -4, 74.5, -4 + j, shroud, { r: 0.06, rot: [0.6, 0, 0] });
+      for (const x of [6.2, 6.2]) for (const z of [-3, 3]) put(lathe([[0, -0.9], [0.8, -0.9], [0.9, -0.7], [1, 0], [1, 0.1]], 28), black.in, [x, 74.6, z], shroud);
+      // Domed fixtures: a glowing lens with the point light that does the work just beneath it.
+      const LAMPS = [[60, 0], [-40, 0], [100, 0]];
+      LAMPS.forEach(([x, z]) => {
+        const info = { name: "Ceiling Light", mat: "12V LED", desc: "" }, y = ceilingAt(x, z) - 0.05;
+        put(lathe([[2.75, -0.55], [3.2, -0.5], [3.45, -0.25], [3.5, 0]], 48), chrome.in, [x, y, z], info);
+        put(lathe([[0, -0.98], [1.4, -0.9], [2.3, -0.7], [2.8, -0.4]], 48), lampMat, [x, y, z], info, { shadow: false });
       });
-
+      function ceilingAt(x, z) {
+        const over = Math.max(0, (Math.abs(x) - L.crownHalfLen) / (L.halfLen - L.crownHalfLen));
+        return L.shoulderY + (L.crownY - L.shoulderY) * Math.sqrt(Math.max(0, 1 - Math.max(over, Math.abs(z) / L.halfWid) ** 2));
+      }
+      const lamp = (x, y, z, power, shadow) => {
+        const p = new THREE.PointLight(0xfff0dc, power, 0, 2);
+        p.position.set(x, y, z);
+        if (shadow) {
+          p.castShadow = true;
+          p.shadow.mapSize.set(1024, 1024);
+          p.shadow.camera.near = 1;
+          p.shadow.camera.far = 260;
+          p.shadow.bias = -0.0008;
+          p.shadow.normalBias = 0.2;
+          p.shadow.radius = 4;
+        }
+        scene.add(p);
+        return p;
+      };
+      const lamps = [...LAMPS.map(([x, z]) => lamp(x, ceilingAt(x, z) - 3.4, z, 1700, true)), lamp(-6, 70, -24, 900, false), lamp(39, 53, 34.6, 90, false)];
+      lamps[3].distance = 60; // bath fitting: stays behind its partition in the real-time view
+      const bathLight = { name: "Bathroom Light", mat: "12V LED", desc: "" }, by = ceilingAt(-6, -24) + 0.6;
+      put(lathe([[2.4, -0.6], [3, -0.5], [3.1, 0]], 40), chrome.in, [-6, by, -24], bathLight, { rot: [-0.42, 0, 0] });
+      put(lathe([[0, -0.95], [1.6, -0.8], [2.45, -0.45]], 40), lampMat, [-6, by, -24], bathLight, { rot: [-0.42, 0, 0], shadow: false });
       // ═══════════════════════════════════════════════════════════════════
       // EXTERIOR — running gear, tongue, roof
       // ═══════════════════════════════════════════════════════════════════
       // Point on the outer skin at height y nearest to plan position (x, z).
       function shellPoint(y, x, z, out = L.skin + 0.4) {
-        const ring = y <= L.shoulderY ? { y } : { phi: Math.asin(Math.min(1, (y - L.shoulderY) / (L.crownY - L.shoulderY + out))) };
+        const ring = ringAt(y, out);
         let best = null, bd = Infinity;
         for (const p of ringPoints(profile(ring, out))) {
           const dist = Math.hypot(p[0] - x, p[2] - z);
@@ -1405,186 +1887,576 @@
         }
         return best;
       }
-      const shadowed = (m) => ((m.castShadow = true), m);
+      const shellNormal = (y, x, z) => {
+        const a = shellPoint(y, x, z, 0), b = shellPoint(y, x, z, 3), n = new V3(b[0] - a[0], 0, b[2] - a[2]).normalize();
+        if (y > L.shoulderY) n.y = ((y - L.shoulderY) / (L.crownY - L.shoulderY)) * 1.1;
+        return n.normalize();
+      };
 
       // Tandem axle, polished rims (axles sit behind the door, per the exterior photo).
       const tireInfo = { name: "Tire", mat: "ST225/75R15 · polished rim", desc: "Tandem axle. Axle positions estimated from the exterior photo." };
-      [-31, 2].forEach((x) =>
-        [1, -1].forEach((s) => {
-          const at = new THREE.Vector3(x, L.groundY + 13.5, s * 42);
-          const wheel = (r, w, m, info) => {
-            const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 32), m);
-            c.rotation.x = Math.PI / 2;
-            c.position.copy(at);
-            return shadowed(add(c, info));
-          };
-          wheel(13.5, 8, tireMat, tireInfo);
-          wheel(7.8, 8.3, chromeMat, tireInfo);
-          wheel(2.6, 9.2, chromeMat, null);
-          for (let j = 0; j < 6; j++) {
-            const a = (j / 6) * Math.PI * 2;
-            box(0.8, 0.8, 9, frameMat, x + Math.cos(a) * 4.5, at.y + Math.sin(a) * 4.5, s * 42, null);
+      const TR = 13.5, TW = 4;
+      const treadNormal = kit.normalFrom(1024, 512, (h, w, H) => {
+        for (let y = 0; y < H; y++)
+          for (let x = 0; x < w; x++) {
+            const u = x / w, v = y / H; // u round the tire (one pitch run), v across the tread
+            const rib = [0.2, 0.4, 0.6, 0.8].some((c) => Math.abs(v - c) < 0.028);
+            const sipe = (u * 12 + Math.sin(v * 12.566) * 0.18) % 1 < 0.13 && !(v > 0.4 && v < 0.6);
+            h[y * w + x] = rib ? 0 : sipe ? 0.25 : 1;
           }
-        })
-      );
-      [1, -1].forEach((s) => box(74, 14, 8, mat(0x0d0e10, 0.9, 0), -13, -2, s * 41, null)); // wheel-well tubs
-      box(240, 5, 60, frameMat, 0, -11, 0, { name: "Chassis", mat: "Steel frame", desc: "" });
+      }, 3);
+      treadNormal.repeat.set(9, 1);
+      const rubber = outM({ color: 0x17181a, roughness: 0.86 }), tread = outM({ color: 0x141516, roughness: 0.92, normalMap: treadNormal });
+      const sidewallTex = kit.drawn(4096, 256, (g, w, h) => {
+        g.fillStyle = "#17181a";
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = "#2b2d30";
+        g.font = "700 96px 'IBM Plex Sans', sans-serif";
+        g.textBaseline = "middle";
+        for (let j = 0; j < 2; j++) {
+          g.fillText("ST225/75R15", 180 + j * 2048, h * 0.5);
+          g.fillText("TRAILER  RADIAL", 1130 + j * 2048, h * 0.5);
+        }
+      });
+      const sidewall = outM({ map: sidewallTex, roughness: 0.82 });
+      const spin = (g) => g.rotateX(Math.PI / 2); // lathe axis y → wheel axis z, face outward at +z
+      const wheelParts = [
+        [spin(lathe([[12.7, -TW + 0.25], [13.25, -TW + 0.55], [TR, -TW + 1.1], [TR, TW - 1.1], [13.25, TW - 0.55], [12.7, TW - 0.25]], 96)), tread],
+        [spin(lathe([[12.7, TW - 0.25], [11.8, TW + 0.12], [10.4, TW + 0.28], [9.0, TW + 0.12], [8.1, TW - 0.3]], 96)), sidewall],
+        [spin(lathe([[8.1, -TW + 0.3], [9.4, -TW - 0.1], [11.8, -TW], [12.7, -TW + 0.25]], 64)), rubber],
+        [spin(lathe([[8.05, TW - 0.7], [8.3, TW - 0.15], [8.12, TW + 0.12], [7.75, TW + 0.05], [7.5, TW - 0.5], [7.25, TW - 1.7], [6.7, TW - 2.1], [5.9, TW - 1.55], [4.9, TW - 0.95], [3.9, TW - 0.85], [3.1, TW - 1.0], [2.3, TW - 1.05]], 96)), polishedMat],
+        [spin(lathe([[2.35, TW - 1.2], [2.35, TW + 0.5], [2.1, TW + 0.95], [1.4, TW + 1.2], [0, TW + 1.25]], 48)), chrome.out],
+        [spin(lathe([[7.4, -TW + 0.3], [7.4, TW - 2.3], [0, TW - 2.3]], 48)), gasket.out]
+      ];
+      const nutGeo = new THREE.CylinderGeometry(0.42, 0.5, 1, 6).rotateX(Math.PI / 2);
+      const slotGeo = (() => {
+        const s = new THREE.Shape().absellipse(0, 0, 0.62, 1.15, 0, Math.PI * 2);
+        return new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false, curveSegments: 20 });
+      })();
+      [-31, 2].forEach((x) => {
+        [1, -1].forEach((s) => {
+          const at = [x, L.groundY + TR - 0.35, s * 42], turn = [0, s > 0 ? 0 : Math.PI, x * 0.13];
+          for (const [g, m] of wheelParts) put(g, m, at, tireInfo, { rot: turn });
+          for (let j = 0; j < 6; j++) {
+            const a = (j / 6) * Math.PI * 2 + turn[2], r = 3.35;
+            put(nutGeo, chrome.out, [at[0] + s * Math.cos(a) * r, at[1] + Math.sin(a) * r, at[2] + s * (TW - 0.55)], tireInfo, { rot: turn });
+          }
+          for (let j = 0; j < 12; j++) {
+            const a = (j / 12) * Math.PI * 2, R = 6.15, q = new THREE.Group();
+            q.rotation.set(0, s > 0 ? 0 : Math.PI, 0);
+            put(slotGeo, recess.out, [at[0] + s * Math.sin(a) * R, at[1] + Math.cos(a) * R, at[2] + s * (TW - 1.78)], tireInfo, { rot: [s * -0.42 * Math.cos(a), s > 0 ? 0.42 * Math.sin(a) : Math.PI + 0.42 * Math.sin(a), -a] });
+          }
+          put(tube([[0, 0, 0], [0, 0.9, 0.3]], 0.13, { step: 0.3, sides: 8 }), gasket.out, [at[0] + 5.2, at[1] + 5.0, at[2] + s * (TW - 0.6)], tireInfo);
+        });
+        put(new THREE.CylinderGeometry(1.5, 1.5, 78, 24), frameMat, [x, L.groundY + TR - 0.35, 0], { name: "Axle", mat: "Steel", desc: "" }, { rot: [Math.PI / 2, 0, 0] });
+      });
+      // Wheel-well tubs: liners that arch over each pair of tires.
+      [1, -1].forEach((s) => {
+        box(78, 0.4, 10.4, gasket.out, -13, 5.45, s * 41, null);
+        box(78, 15.4, 0.3, gasket.out, -13, -2.2, s * 36, null);
+        for (const x of [-51.4, 25.4]) box(0.5, 15.4, 10.4, gasket.out, x, -2.2, s * 41, null);
+      });
+      const chassis = { name: "Chassis", mat: "Steel frame", desc: "" };
+      box(240, 3.2, 60, frameMat, 0, -10.2, 0, chassis, { r: 0.4 });
+      for (const s of [-1, 1]) box(244, 5, 2.4, frameMat, 0, -12.4, s * 27, chassis, { r: 0.3 });
 
       // Stabilizer jacks with the orange pads from the photo.
       [[L.halfLen - 18, 1], [L.halfLen - 18, -1], [-L.halfLen + 18, 1], [-L.halfLen + 18, -1]].forEach(([x, s]) => {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(2, 15, 2), frameMat);
-        leg.position.set(x + Math.sign(x) * 3, -14.5, s * 34);
-        leg.rotation.z = Math.sign(x) * 0.35;
-        add(leg, { name: "Stabilizer Jack", mat: "Scissor jack", desc: "" });
-        box(8, 1.5, 8, padMat, x + Math.sign(x) * 5.5, L.groundY + 0.75, s * 34, { name: "Jack Pad", mat: "Orange snap pad", desc: "" });
+        const d = Math.sign(x), jack = { name: "Stabilizer Jack", mat: "Scissor jack", desc: "" };
+        box(2, 13.6, 2, galvMat, x + d * 3, -14.4, s * 34, jack, { r: 0.25, rot: [0, 0, d * 0.35] });
+        box(1.3, 11, 1.3, galvMat, x + d * 0.4, -13.4, s * 34, jack, { r: 0.2, rot: [0, 0, -d * 0.5] });
+        put(new THREE.CylinderGeometry(0.4, 0.4, 9, 16), chrome.out, [x + d * 1.4, -13.6, s * 34], jack, { rot: [0, 0, Math.PI / 2] });
+        box(5, 0.6, 5, galvMat, x + d * 5.5, L.groundY + 1.85, s * 34, jack, { r: 0.15 });
+        const pad = { name: "Jack Pad", mat: "Orange snap pad", desc: "" };
+        box(8, 1.5, 8, padMat, x + d * 5.5, L.groundY + 0.8, s * 34, pad, { r: 0.45 });
+        for (const e of [-1, 1]) box(7, 0.5, 0.7, padMat, x + d * 5.5, L.groundY + 1.7, s * 34 + e * 3.2, pad, { r: 0.2 });
       });
 
       // Marker lights: amber up front and along the sides, red at the rear.
+      const lensGeo = roundedBox(3.4, 1.3, 1.1, 0.5, 5), baseGeo = roundedBox(3.9, 1.8, 0.5, 0.2, 3), Z = new V3(0, 0, 1);
       [
         [70, 200, 18, amberMat], [70, 200, -18, amberMat],
         [8, 108, 100, amberMat], [8, 108, -100, amberMat],
         [8, -108, 100, redLensMat], [8, -108, -100, redLensMat]
       ].forEach(([y, x, z, m]) => {
-        const p = shellPoint(y, x, z);
-        box(3, 1.6, 3, m, p[0], p[1], p[2], { name: "Marker Light", mat: "LED clearance light", desc: "" });
+        const info = { name: "Marker Light", mat: "LED clearance light", desc: "" }, n = shellNormal(y, x, z), p = new V3(...shellPoint(y, x, z, L.skin).slice(0, 3));
+        const face = new THREE.Matrix4().lookAt(n, new V3(), new V3(0, 1, 0));
+        put(baseGeo, polishedMat, p.clone().addScaledVector(n, 0.45).toArray(), info).quaternion.setFromRotationMatrix(face);
+        put(lensGeo, m, p.clone().addScaledVector(n, 1.0).toArray(), info).quaternion.setFromRotationMatrix(face);
       });
 
       // Bright belt-line trim at window-sill height, broken by the door (which carries its own piece).
       (function beltTrim() {
-        const pts = ringPoints(profile({ y: BELT_Y }, L.skin + 0.3));
-        const inDoor = (p) => p[3] === "curb" && p[0] > L.entryDoor.x0 - 0.6 && p[0] < L.entryDoor.x1 + 0.6;
+        const pts = ringPoints(profile({ y: BELT_Y }, L.skin + 0.32));
+        const inDoor = (p) => p[3] === "curb" && p[0] > L.entryDoor.x0 - 2 && p[0] < L.entryDoor.x1 + 2;
         const start = pts.findIndex((p, i) => i > 0 && inDoor(pts[i - 1]) && !inDoor(p));
         const run = [...pts.slice(start), ...pts.slice(0, start)].filter((p) => !inDoor(p));
         const curvePts = [];
         run.forEach((p) => {
-          const v = new THREE.Vector3(p[0], p[1], p[2]);
-          if (!curvePts.length || curvePts[curvePts.length - 1].distanceTo(v) > 0.2) curvePts.push(v);
+          const v = new V3(p[0], p[1], p[2]);
+          if (!curvePts.length || curvePts[curvePts.length - 1].distanceTo(v) > 0.9) curvePts.push(v);
         });
-        const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curvePts), curvePts.length * 2, 0.45, 6, false);
-        add(new THREE.Mesh(tube, chromeMat), { name: "Belt-Line Trim", mat: "Polished aluminium", desc: "" });
+        const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curvePts), curvePts.length * 2, 0.45, 12, false);
+        put(g, polishedMat, [0, 0, 0], { name: "Belt-Line Trim", mat: "Polished aluminium", desc: "" });
       })();
 
       (function tongue() {
         const info = { name: "A-Frame Tongue", mat: "Steel", desc: "Hitch frame — propane tanks and jack ride here." };
-        const tip = new THREE.Vector3(L.halfLen + 66, -12, 0);
+        const tip = new V3(L.halfLen + 66, -12, 0);
         [1, -1].forEach((s) => {
-          const from = new THREE.Vector3(L.halfLen - 6, -12, s * 30);
-          const len = from.distanceTo(tip);
-          const beam = new THREE.Mesh(new THREE.BoxGeometry(len, 5, 3), frameMat);
-          beam.position.copy(from).add(tip).multiplyScalar(0.5);
-          beam.rotation.y = Math.atan2(-(tip.z - from.z), tip.x - from.x);
-          add(beam, info);
+          const from = new V3(L.halfLen - 6, -12, s * 30), len = from.distanceTo(tip), mid = from.clone().add(tip).multiplyScalar(0.5);
+          const rot = [0, Math.atan2(-(tip.z - from.z), tip.x - from.x), 0];
+          box(len, 5, 0.6, frameMat, mid.x, mid.y, mid.z, info, { r: 0.15, rot });
+          for (const y of [-2.3, 2.3]) box(len, 0.5, 3, frameMat, mid.x, mid.y + y, mid.z, info, { r: 0.15, rot });
         });
-        box(10, 4, 5, frameMat, tip.x + 4, -12, 0, { name: "Coupler", mat: "2-5/16″ ball coupler", desc: "" });
+        box(26, 1, 26, frameMat, L.halfLen + 22, -9.4, 0, info, { r: 0.2 }); // tray under the tanks
+        const coupler = { name: "Coupler", mat: "2-5/16″ ball coupler", desc: "" };
+        box(12, 3.4, 4.4, frameMat, tip.x + 1, -11.4, 0, coupler, { r: 0.7 });
+        put(lathe([[2.9, -2.2], [3.1, -2], [3.1, 0], [2.6, 1.6], [1.4, 2.5], [0, 2.8]], 40), frameMat, [tip.x + 8, -11.2, 0], coupler);
+        put(tube([[tip.x + 0.5, -9.4, 0], [tip.x + 0.5, -7.6, 0], [tip.x + 5.5, -7.2, 0]], 0.42, { bend: 1 }), galvMat, [0, 0, 0], coupler);
+        // Safety chains, hanging in a shallow curve.
+        const link = new THREE.TorusGeometry(0.62, 0.17, 8, 20).scale(1.35, 1, 1);
+        for (const s of [-1, 1]) {
+          const at = (t) => new V3(tip.x - 5 + t * 13, -14.2 - Math.sin(Math.PI * t) * 5.2, s * (3.4 + Math.sin(Math.PI * t) * 1.6));
+          for (let j = 0; j < 13; j++) {
+            const p = at(j / 12), q = at(Math.min(1, j / 12 + 0.02)).sub(at(Math.max(0, j / 12 - 0.02))).normalize();
+            const m = put(link, galvMat, p.toArray(), { name: "Safety Chain", mat: "Galvanised steel", desc: "" });
+            m.quaternion.setFromUnitVectors(new V3(1, 0, 0), q).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), j % 2 ? Math.PI / 2 : 0));
+          }
+        }
         const jackInfo = { name: "Electric Tongue Jack", mat: "Powered jack · weather cover", desc: "Front lift jack; its motor and controls sit under the black cover." };
-        const jack = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 26, 12), frameMat);
-        jack.position.set(L.halfLen + 41, -10, 0);
-        add(jack, jackInfo);
-        box(6, 1.5, 6, frameMat, L.halfLen + 41, L.groundY + 0.75, 0, jackInfo);
-        const boxMat = mat(0xd5dade, 0.25, 0.9);
-        shadowed(box(24, 30, 24, boxMat, L.halfLen + 22, 5.5, 0, {
-          name: "Propane Cover",
-          mat: "Decorative polished aluminium",
-          desc: "Encloses the two propane tanks on the A-frame."
-        }));
-        box(25, 1.5, 25, boxMat, L.halfLen + 22, 21, 0, null);
-        shadowed(box(10, 14, 12, mat(0x1c1d1f, 0.95, 0), L.halfLen + 41, 9, 0, jackInfo));
+        const jx = L.halfLen + 41;
+        put(new THREE.CylinderGeometry(1.6, 1.6, 14, 32), frameMat, [jx, -5, 0], jackInfo);
+        put(new THREE.CylinderGeometry(1.15, 1.15, 16, 32), chrome.out, [jx, -13, 0], jackInfo);
+        put(lathe([[3.6, 0], [3.7, 0.2], [3.5, 0.6], [1.6, 1], [1.4, 1.8], [0, 1.8]], 36), galvMat, [jx, L.groundY, 0], jackInfo);
+        const propane = { name: "Propane Cover", mat: "Decorative polished aluminium", desc: "Encloses the two propane tanks on the A-frame." };
+        const px = L.halfLen + 22, coverMat = outM({ color: 0xe6e8ea, roughness: 0.14, metalness: 1, roughnessMap: brushed });
+        const cover = (w, h, d, y, r) => put(roundedBox(w, h, d, r, 10), coverMat, [px, y, 0], propane);
+        cover(24, 28.4, 24, 5.3, 3.2);
+        cover(24.7, 5, 24.7, 19.8, 2.4);
+        box(24.4, 0.35, 24.4, gasket.out, px, 17.2, 0, propane, { r: 0.1 });
+        for (const s of [-1, 1]) {
+          box(1.6, 3, 0.5, chrome.out, px, 17, s * 12.4, propane, { r: 0.2 });
+          put(lathe([[0.45, 0], [0.45, 0.3], [0, 0.4]], 20), chrome.out, [px, 16.2, s * 12.6], propane, { rot: [(s * Math.PI) / 2, 0, 0] });
+        }
+        // Fabric weather cover: soft box gathered at a drawcord hem.
+        const g = roundedBox(10, 14, 12, 2.2, 10), p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = (y + 7) / 14, pinch = 1 - 0.16 * Math.exp(-(((t - 0.12) / 0.09) ** 2));
+          const w = 1 + noise2(Math.atan2(z, x) * 3 + 5, y / 3) * 0.045;
+          p.setXYZ(i, x * pinch * w, y, z * pinch * w);
+        }
+        g.computeVertexNormals();
+        put(planarUV(g), outM({ color: 0x1a1b1d, roughness: 0.92, normalMap: linen.normalMap, sheen: 0.4, sheenRoughness: 0.6 }), [jx, 9, 0], jackInfo);
       })();
 
-      box(4, 6, 64, frameMat, -L.halfLen - 6, -10, 0, { name: "Rear Bumper", mat: "Steel / storage tube", desc: "" });
-      [-30, 30].forEach((z) => box(1, 4, 6, redLensMat, -L.halfLen - 3.5, 2, z, { name: "Tail Light", mat: "LED", desc: "" }));
+      const bumper = { name: "Rear Bumper", mat: "Steel / storage tube", desc: "" };
+      box(4, 5, 66, satinMat, -L.halfLen - 6, -10, 0, bumper, { r: 0.9 });
+      for (const s of [-1, 1]) {
+        box(4.3, 5.3, 1.2, gasket.out, -L.halfLen - 6, -10, s * 33.2, bumper, { r: 0.6 });
+        box(8, 2, 3, frameMat, -L.halfLen - 1.5, -10, s * 24, bumper, { r: 0.3 });
+      }
+      [-1, 1].forEach((s) => {
+        const info = { name: "Tail Light", mat: "LED", desc: "" }, z = s * 27, x = shellPoint(4, -200, z, L.skin)[0];
+        const turn = [0, Math.atan2(...((n) => [n.x, n.z])(shellNormal(4, -200, z))), 0];
+        box(6.8, 5.4, 0.9, polishedMat, x - 0.25, 4, z, info, { r: 0.4, rot: turn });
+        put(roundedBox(5.8, 4.4, 1.1, 0.5, 5), redLensMat, [x - 0.75, 4, z], info, { rot: turn });
+      });
 
       // ── Awning (curb side) — extends and retracts ─────────────────────────────
       const awning = (function buildAwning() {
-        const x0 = -104, x1 = 75.5, y = 68, reach = 96, drop = 9; // front arm stows between the door and the dinette window
+        const x0 = -104, x1 = 75.5, y = 70.5, reach = 96, drop = 4; // high enough to clear the open door; front arm stows between the door and the dinette window
         const wallZ = shellPoint(y, 0, 100)[2] + 2.5;
         const info = { name: "Awning", mat: "Acrylic fabric · aluminium arms", desc: "Curb-side patio awning.", action: "awning" };
-        const caseMat = mat(0xcfd4d8, 0.3, 0.9);
-        const tube = (r, m) => {
-          const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, x1 - x0, 20), m);
-          c.rotation.z = Math.PI / 2;
-          return shadowed(add(c, info));
-        };
-        tube(2.6, caseMat).position.set((x0 + x1) / 2, y, wallZ);
-        const fabricGeo = new THREE.BufferGeometry();
-        fabricGeo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(12), 3));
-        fabricGeo.setIndex([0, 2, 1, 1, 2, 3]);
-        const fabric = shadowed(add(new THREE.Mesh(fabricGeo, mat(0x3f4246, 0.95, 0, { side: THREE.DoubleSide })), info));
-        const bar = tube(1.6, caseMat);
+        const group = new THREE.Group();
+        scene.add(group);
+        const o = { parent: group }, cx = (x0 + x1) / 2, len = x1 - x0;
+        const clothMat = outM({ color: 0x3f4347, roughness: 0.95, side: THREE.DoubleSide, normalMap: linen.normalMap, normalScale: vec2(0.6) });
+        const roller = (r, m, extra = 0) => put(new THREE.CylinderGeometry(r, r, len + extra, 40), m, [cx, y, wallZ], info, { rot: [0, 0, Math.PI / 2], ...o });
+        put(roundedBox(len + 2, 1.4, 1.2, 0.3, 3), polishedMat, [cx, y + 1.9, wallZ - 2], info, o); // wall rail
+        const wound = roller(2.5, clothMat);
+        const bar = roller(1.5, satinMat, 1.2);
+        const ends = [x0 - 0.7, x1 + 0.7].map((x) => put(new THREE.CylinderGeometry(2.8, 2.8, 1.1, 40), polishedMat, [x, y, wallZ], info, { rot: [0, 0, Math.PI / 2], ...o }));
+        // Fabric with a slight belly between the rail and the roller bar, and a scalloped valance.
+        const NX = 72, NZ = 22, count = (NX + 1) * (NZ + 1), geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+        const uv = new Float32Array(count * 2), idx = [];
+        for (let j = 0; j <= NZ; j++)
+          for (let i = 0; i <= NX; i++) {
+            const a = j * (NX + 1) + i;
+            uv.set([(i / NX) * len, (j / NZ) * reach], a * 2);
+            if (i < NX && j < NZ) idx.push(a, a + NX + 1, a + 1, a + 1, a + NX + 1, a + NX + 2);
+          }
+        geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+        geo.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+        geo.setIndex(idx);
+        const fabric = put(geo, clothMat, [0, 0, 0], info, o);
+        const valance = put(planarUV(sheet(240, 5, (u, v) => {
+          const x = x0 + len * u;
+          return [x, -v * (5.4 + 0.9 * Math.abs(Math.cos((x / 9) * Math.PI))), 0.3 * Math.sin(x / 2.6) * v];
+        }), "x"), clothMat, [0, 0, 0], info, o);
         const arms = [x0 + 3, x1 - 3].map((x) => {
           const pts = [];
-          for (let yy = -2; yy <= y - 3; yy += 3) {
-            const p = shellPoint(yy, x, 100, L.skin + 1.3);
-            pts.push(new THREE.Vector3(x, p[1], p[2]));
-          }
-          const stowed = shadowed(add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.8, 8), caseMat), info));
-          return { x, stowed, mesh: shadowed(add(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 1, 8), caseMat), info)) };
+          for (let yy = -2; yy <= y - 3; yy += 3) pts.push(new V3(x, yy, shellPoint(yy, x, 100, L.skin + 1.3)[2]));
+          const stowed = put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.85, 12), satinMat, [0, 0, 0], info, o);
+          const strut = () => [put(new THREE.CylinderGeometry(0.95, 0.95, 1, 20), satinMat, [0, 0, 0], info, o), put(new THREE.CylinderGeometry(0.62, 0.62, 1, 20), polishedMat, [0, 0, 0], info, o)];
+          const foot = put(roundedBox(3, 4, 1.4, 0.4, 3), satinMat, [x, -2, L.halfWid + L.skin + 0.8], info, o);
+          return { x, stowed, post: strut(), rafter: strut(), foot };
         });
-        const state = { t: 0, target: 0 };
-        const up = new THREE.Vector3(0, 1, 0);
+        const state = { t: 0, target: 0 }, up = new V3(0, 1, 0), dir = new V3();
+        // Two-stage telescoping tube from a to b: the thin stage pulls out of the thick one.
+        const span = ([thick, thin], a, b) => {
+          const full = a.distanceTo(b);
+          dir.subVectors(b, a).normalize();
+          for (const [m, s, e] of [[thick, 0, 0.58], [thin, 0.5, 1]]) {
+            m.position.copy(a).addScaledVector(dir, (full * (s + e)) / 2);
+            m.scale.y = full * (e - s);
+            m.quaternion.setFromUnitVectors(up, dir);
+          }
+        };
         function update() {
-          const out = state.t > 0.02;
-          const z = wallZ + reach * state.t, yy = y - drop * state.t;
-          const pos = fabricGeo.attributes.position;
-          [[x0, y, wallZ], [x1, y, wallZ], [x0, yy, z], [x1, yy, z]].forEach((v, j) => pos.setXYZ(j, ...v));
-          pos.needsUpdate = true;
-          fabricGeo.computeVertexNormals();
-          fabricGeo.computeBoundingSphere();
-          fabric.visible = bar.visible = out;
-          bar.position.set((x0 + x1) / 2, yy, z);
-          arms.forEach(({ x, mesh, stowed }) => {
+          const out = state.t > 0.02, z = wallZ + reach * state.t, yy = y - drop * state.t, p = geo.attributes.position;
+          for (let j = 0; j <= NZ; j++)
+            for (let i = 0; i <= NX; i++) {
+              const v = j / NZ, u = i / NX, sag = Math.sin(Math.PI * v) * (0.7 + 0.3 * Math.sin(Math.PI * u)) * state.t;
+              p.setXYZ(j * (NX + 1) + i, x0 + 1 + (len - 2) * u, y + 1.6 + (yy + 1.5 - y - 1.6) * v - sag, wallZ - 1 + (z - wallZ + 1) * v);
+            }
+          p.needsUpdate = true;
+          geo.computeVertexNormals();
+          geo.computeBoundingSphere();
+          geo.boundsTree = null;
+          fabric.visible = valance.visible = bar.visible = out;
+          wound.visible = !out;
+          bar.position.set(cx, yy, z);
+          valance.position.set(0, yy - 1, z + 1.5);
+          ends.forEach((e) => {
+            e.position.y = out ? yy : y;
+            e.position.z = out ? z : wallZ;
+            e.scale.set(out ? 0.65 : 1, 1, out ? 0.65 : 1);
+          });
+          arms.forEach(({ x, stowed, post, rafter }) => {
             stowed.visible = !out;
-            mesh.visible = out;
-            const a = new THREE.Vector3(x, -2, L.halfWid + L.skin + 0.8);
-            const b = new THREE.Vector3(x, yy, z);
-            mesh.position.copy(a).add(b).multiplyScalar(0.5);
-            mesh.scale.y = a.distanceTo(b);
-            mesh.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
+            [...post, ...rafter].forEach((m) => (m.visible = out));
+            const tip = new V3(x, yy, z);
+            span(post, new V3(x, -2, L.halfWid + L.skin + 0.8), tip);
+            span(rafter, new V3(x, y - 8, onShell("curb", x, y - 8, SK + 0.8).z), tip);
           });
         }
         update();
-        return { state, update };
+        // The BVH worker borrows the fabric's buffers for a moment; hold still until they are back.
+        const locked = () => geo.attributes.position.array.length === 0;
+        return { state, update, group, locked };
       })();
 
       // Outdoor rug under the awning.
       (function rug() {
-        const tex = canvasTexture((g) => {
-          g.fillStyle = "#e9e4d8";
-          g.fillRect(0, 0, 512, 512);
-          g.strokeStyle = "#1c1c1c";
-          g.lineWidth = 14;
-          g.strokeRect(14, 14, 484, 484);
-          g.lineWidth = 4;
-          g.strokeRect(34, 34, 444, 444);
-          g.fillStyle = "#2b2b2b";
-          [[150, 180], [360, 180], [256, 330], [150, 420], [360, 420]].forEach(([x, y]) => {
+        const tex = kit.drawn(2160, 1280, (g, w, h) => {
+          g.fillStyle = "#e4dece";
+          g.fillRect(0, 0, w, h);
+          g.strokeStyle = "#1d1d1e";
+          g.lineWidth = 44;
+          g.strokeRect(46, 46, w - 92, h - 92);
+          g.lineWidth = 12;
+          g.strokeRect(112, 112, w - 224, h - 224);
+          g.fillStyle = "#2a2a2b";
+          const diamond = (x, y, s) => {
             g.beginPath();
-            g.moveTo(x, y - 40);
-            g.lineTo(x + 34, y);
-            g.lineTo(x, y + 40);
-            g.lineTo(x - 34, y);
+            [[0, -s * 1.15], [s, 0], [0, s * 1.15], [-s, 0]].forEach(([a, b], i) => g[i ? "lineTo" : "moveTo"](x + a, y + b));
             g.closePath();
             g.fill();
-          });
-        }, 1);
-        const r = new THREE.Mesh(new THREE.PlaneGeometry(108, 64), mat(0xffffff, 0.95, 0, { map: tex }));
-        r.rotation.x = -Math.PI / 2;
-        r.position.set(-10, L.groundY + 0.3, 112);
-        r.receiveShadow = true;
-        add(r, { name: "Outdoor Rug", mat: "Woven polypropylene", desc: "" });
+          };
+          [[0.29, 0.35], [0.7, 0.35], [0.5, 0.64], [0.29, 0.82], [0.7, 0.82]].forEach(([u, v]) => diamond(u * w, v * h * 0.86 + 40, 104));
+          // Woven strands.
+          for (let y = 0; y < h; y += 4) {
+            g.fillStyle = `rgba(0,0,0,${y % 8 ? 0.09 : 0.02})`;
+            g.fillRect(0, y, w, 2);
+          }
+          for (let x = 0; x < w; x += 6) {
+            g.fillStyle = "rgba(255,255,255,.05)";
+            g.fillRect(x, 0, 2, h);
+          }
+        });
+        const info = { name: "Outdoor Rug", mat: "Woven polypropylene", desc: "" };
+        box(108, 0.3, 64, gasket.out, -10, L.groundY + 0.25, 112, info, { r: 0.1 });
+        put(new THREE.PlaneGeometry(107.8, 63.8), outM({ map: tex, roughness: 0.95 }), [-10, L.groundY + 0.5, 112], info, { rot: [-Math.PI / 2, 0, 0], shadow: false });
       })();
 
       (function roof() {
         const top = L.crownY + L.skin;
-        box(30, 12, 28, whiteMat, -4, top + 5, 0, { name: "Rooftop A/C", mat: "13.5k BTU", desc: "" });
-        [[-70, 0], [64, 0]].forEach(([x, z]) =>
-          box(15, 4, 15, mat(0xcfd6da, 0.5, 0.0, { transparent: true, opacity: 0.85 }), x, top + 1, z, {
-            name: "Roof Vent",
-            mat: "Fan-Tastic vent",
-            desc: ""
-          })
-        );
+        const ac = { name: "Rooftop A/C", mat: "13.5k BTU", desc: "" };
+        const shell = outM({ color: 0xeceae4, roughness: 0.42 });
+        const g = roundedBox(38, 11, 28, 3.6, 10), p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const t = (p.getY(i) + 5.5) / 11; // tapers up and towards the front, like the moulded shroud
+          p.setX(i, p.getX(i) * (1 - 0.1 * t) - 1.4 * t);
+          p.setZ(i, p.getZ(i) * (1 - 0.12 * t));
+        }
+        g.computeVertexNormals();
+        put(planarUV(g), shell, [-4, top + 5.4, 0], ac);
+        box(36, 1.2, 26, gasket.out, -4, top + 0.2, 0, ac, { r: 0.3 });
+        for (let j = 0; j < 7; j++) box(0.7, 0.5, 18, gasket.out, -21.9 + j * 0.13, top + 2.6 + j * 0.95, 0, ac, { r: 0.12 });
+        for (const s of [-1, 1]) for (let j = 0; j < 8; j++) box(1.6, 3.8, 0.5, gasket.out, -15 + j * 2.6, top + 4.6, s * 13.45, ac, { r: 0.2, rot: [-s * 0.15, 0, 0] });
+        const lid = outM({ color: 0xc9d1d5, roughness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.1 });
+        [[-70, 0], [64, 0]].forEach(([x, z]) => {
+          const info = { name: "Roof Vent", mat: "Fan-Tastic vent", desc: "" }, y = top - (Math.abs(x) >= 70 ? 0.1 : 0);
+          box(16.6, 2.4, 16.6, white.out, x, y + 0.6, z, info, { r: 0.4 });
+          const d = roundedBox(16.2, 3, 16.2, 1.2, 8), q = d.attributes.position;
+          for (let i = 0; i < q.count; i++) if (q.getY(i) > 0) q.setY(i, q.getY(i) + 1.1 * Math.cos((q.getX(i) / 16.2) * Math.PI) * Math.cos((q.getZ(i) / 16.2) * Math.PI));
+          d.computeVertexNormals();
+          put(planarUV(d), lid, [x, y + 3, z], info);
+        });
       })();
+      // ═══════════════════════════════════════════════════════════════════
+      // ASSEMBLY — merge the still parts, prepare the roof cutaway, light the cabin
+      // ═══════════════════════════════════════════════════════════════════
+      const CUT_Y = 50.003; // cutaway height; a hair off 50 so no vertex sits on the plane
+
+      // Join parts that share a material into one indexed geometry in world space.
+      // `part` (one id per vertex) survives re-indexing, so a hit still names its component.
+      function mergeParts(parts, colored) {
+        let nv = 0, ni = 0;
+        for (const { geo } of parts) {
+          nv += geo.attributes.position.count;
+          ni += geo.index ? geo.index.count : geo.attributes.position.count;
+        }
+        const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), col = colored && new Float32Array(nv * 3).fill(1);
+        const part = new Uint16Array(nv), idx = new Uint32Array(ni), nm = new THREE.Matrix3(), v = new V3();
+        let a = 0, b = 0;
+        for (const { geo, matrix, id } of parts) {
+          const P = geo.attributes.position, Q = geo.attributes.normal, U = geo.attributes.uv, C = geo.attributes.color;
+          nm.getNormalMatrix(matrix);
+          for (let i = 0; i < P.count; i++) {
+            v.fromBufferAttribute(P, i).applyMatrix4(matrix).toArray(pos, (a + i) * 3);
+            v.fromBufferAttribute(Q, i).applyMatrix3(nm).normalize().toArray(nor, (a + i) * 3);
+            if (U) uv.set([U.getX(i), U.getY(i)], (a + i) * 2);
+            if (col && C) col.set([C.getX(i), C.getY(i), C.getZ(i)], (a + i) * 3);
+          }
+          part.fill(id, a, a + P.count);
+          const n = geo.index ? geo.index.count : P.count;
+          for (let i = 0; i < n; i += 3) {
+            const [p, q, r] = [i, i + 1, i + 2].map((k) => a + (geo.index ? geo.index.getX(k) : k));
+            const same = (s, t) => pos[s * 3] === pos[t * 3] && pos[s * 3 + 1] === pos[t * 3 + 1] && pos[s * 3 + 2] === pos[t * 3 + 2];
+            if (same(p, q) || same(q, r) || same(r, p)) continue; // poles and clipped corners leave slivers
+            idx[b++] = p;
+            idx[b++] = q;
+            idx[b++] = r;
+          }
+          a += P.count;
+        }
+        return packGeometry(pos, nor, uv, col, part, idx.slice(0, b));
+      }
+      function packGeometry(pos, nor, uv, col, part, idx) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+        g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+        g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+        if (col) g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+        g.setIndex(new THREE.BufferAttribute(idx, 1));
+        g.userData.part = part;
+        g.computeBoundingSphere();
+        g.computeBoundingBox();
+        return g;
+      }
+
+      // Slice a geometry at CUT_Y and keep what is below. Real geometry rather than a clip plane,
+      // so the path tracer, the shadows and the mouse all see the same cut.
+      const caps3 = []; // section fills of still parts: { geo, id }
+      function cutGeometry(g, onLoop) {
+        g.computeBoundingBox();
+        if (g.boundingBox.max.y <= CUT_Y) return g;
+        const names = ["position", "normal", "uv", "color"].filter((n) => g.attributes[n]);
+        const src = names.map((n) => g.attributes[n].array), size = names.map((n) => g.attributes[n].itemSize);
+        const out = names.map(() => []), part = g.userData.part, outPart = [], remap = new Map(), idx = [], edges = new Map();
+        const y = (i) => src[0][i * 3 + 1];
+        const keep = (i) => {
+          if (!remap.has(i)) {
+            remap.set(i, outPart.length);
+            src.forEach((s, k) => { for (let c = 0; c < size[k]; c++) out[k].push(s[i * size[k] + c]); });
+            outPart.push(part[i]);
+          }
+          return remap.get(i);
+        };
+        // Always interpolate upwards, so both triangles on an edge get the very same point.
+        const cross = (i, j) => {
+          const [lo, hi] = y(i) < y(j) ? [i, j] : [j, i], t = (CUT_Y - y(lo)) / (y(hi) - y(lo));
+          src.forEach((s, k) => { for (let c = 0; c < size[k]; c++) out[k].push(s[lo * size[k] + c] * (1 - t) + s[hi * size[k] + c] * t); });
+          outPart.push(part[lo]);
+          return outPart.length - 1;
+        };
+        const I = g.index ? g.index.array : null, n = I ? I.length : g.attributes.position.count;
+        for (let t = 0; t < n; t += 3) {
+          const tri = [0, 1, 2].map((c) => (I ? I[t + c] : t + c)), below = tri.filter((i) => y(i) < CUT_Y).length;
+          if (below === 3) idx.push(keep(tri[0]), keep(tri[1]), keep(tri[2]));
+          if (below === 0 || below === 3) continue;
+          while ((y(tri[0]) < CUT_Y) !== (below === 1) || (y(tri[1]) < CUT_Y) === (below === 1) || (y(tri[2]) < CUT_Y) === (below === 1)) tri.push(tri.shift());
+          const [p, q, r] = tri, a = cross(p, q), b = cross(p, r);
+          if (below === 1) idx.push(keep(p), a, b);
+          else {
+            const k = keep(q), m = keep(r);
+            idx.push(a, k, m, a, m, b);
+          }
+          const id = part[p], at = (v) => [out[0][v * 3], out[0][v * 3 + 2]];
+          const [s, e] = below === 1 ? [at(a), at(b)] : [at(b), at(a)];
+          if (Math.hypot(s[0] - e[0], s[1] - e[1]) > 1e-4) {
+            if (!edges.has(id)) edges.set(id, new Map());
+            edges.get(id).set(s.map((c) => c.toFixed(3)).join(), { s, e });
+          }
+        }
+        // Chain the cut edges of each part; every closed loop is a solid cross-section to fill.
+        for (const [id, m] of edges)
+          while (m.size) {
+            const [[first, e0]] = m, loop = [e0.s];
+            m.delete(first);
+            let k = e0.e.map((c) => c.toFixed(3)).join();
+            while (k !== first && m.has(k)) {
+              const e = m.get(k);
+              m.delete(k);
+              loop.push(e.s);
+              k = e.e.map((c) => c.toFixed(3)).join();
+            }
+            if (k === first && loop.length > 2) onLoop(id, loop);
+          }
+        return packGeometry(...["position", "normal", "uv", "color"].map((nm) => (names.includes(nm) ? Float32Array.from(out[names.indexOf(nm)]) : null)), Uint16Array.from(outPart), Uint32Array.from(idx));
+      }
+      const fill = (loop) => new THREE.ShapeGeometry(new THREE.Shape(loop.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2).translate(0, CUT_Y, 0);
+
+      // Cross-section of the shell itself, between the liner and the outer skin.
+      function shellSection(want) {
+        const ring = (o) => ringPoints(profile(ringAt(CUT_Y, o), o)), a = ring(0), b = ring(L.skin);
+        const k = RINGS.findIndex((r, j) => innerRings[j + 1][0][1] > CUT_Y), pos = [];
+        for (let i = 0; i < N; i++) {
+          if (!want(k, i)) continue;
+          const j = (i + 1) % N, q = [a[i], a[j], b[j], a[i], b[j], b[i]];
+          for (const p of q) pos.push(p[0], CUT_Y, p[2]);
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+        g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+        return g;
+      }
+
+      const partId = (info) => {
+        if (!info) return 0;
+        if (!infoIds.has(info)) infoIds.set(info, PARTS.push(info) - 1);
+        return infoIds.get(info);
+      };
+      const cutters = []; // on => swap between whole and cut
+      const interiorMat = (m) => Boolean(m.envNode);
+      const merged = [];
+      (function assemble() {
+        const bins = new Map();
+        statics.forEach(({ mesh, info }, i) => {
+          mesh.updateMatrix();
+          const camp = i < CAMP_PARTS, key = `${mesh.material.uuid}|${mesh.castShadow}|${camp}`;
+          if (!bins.has(key)) bins.set(key, { material: mesh.material, cast: mesh.castShadow, camp, parts: [] });
+          bins.get(key).parts.push({ geo: mesh.geometry, matrix: mesh.matrix, id: partId(info) });
+          if (camp) mesh.material.envMap = null; // the ground is lit by the sky, not by its own reflection
+        });
+        for (const { material, cast, camp, parts } of bins.values()) {
+          const whole = mergeParts(parts, material.vertexColors), m = new THREE.Mesh(whole, material);
+          m.castShadow = cast;
+          m.receiveShadow = true;
+          m.userData = { camp, interior: interiorMat(material) };
+          m.matrixAutoUpdate = false;
+          scene.add(m);
+          merged.push(m);
+          const cut = camp ? whole : cutGeometry(whole, (id, loop) => caps3.push({ geo: fill(loop), id }));
+          if (cut !== whole) cutters.push((on) => {
+            m.visible = !on || cut.index.count > 0;
+            if (m.visible) m.geometry = on ? cut : whole;
+          });
+        }
+        const identity = new THREE.Matrix4();
+        caps3.push({ geo: shellSection((k, i) => !quadOpening.has(qkey(k, i))), id: partId(shellInfo) });
+        const section = new THREE.Mesh(mergeParts(caps3.map((c) => ({ ...c, matrix: identity })), false), sectionMat);
+        section.receiveShadow = true;
+        section.visible = false;
+        section.userData = { camp: false, interior: false };
+        scene.add(section);
+        merged.push(section);
+        cutters.push((on) => (section.visible = on));
+
+        const cache = new Map(), awningParts = new Set(awning.group.children);
+        for (const m of dynamics) {
+          const g = m.geometry, id = partId(m.userData.info);
+          if (!g.attributes.uv) g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+          g.userData.part = new Uint16Array(g.attributes.position.count).fill(id);
+          if (awningParts.has(m)) continue; // hidden as a whole: its canopy hangs above the cut
+          m.updateMatrix();
+          const key = `${g.uuid}|${m.matrix.elements[13]}`;
+          if (!cache.has(key)) {
+            const back = m.matrix.clone().invert(), loops = [], placed = g.clone().applyMatrix4(m.matrix);
+            placed.userData.part = g.userData.part;
+            const cut = cutGeometry(placed, (_, loop) => loops.push({ geo: fill(loop), matrix: back, id }));
+            cache.set(key, cut === placed ? null : { cut: cut.applyMatrix4(back), cap: loops.length ? mergeParts(loops, false) : null });
+          }
+          const c = cache.get(key);
+          if (!c) continue;
+          let cap = null;
+          if (c.cap) {
+            cap = new THREE.Mesh(c.cap, sectionMat);
+            cap.visible = false;
+            m.add(cap);
+          }
+          cutters.push((on) => {
+            if (cap) cap.visible = on;
+            if (c.cut.index.count) m.geometry = on ? c.cut : g;
+            else m.layers.mask = on ? 0 : 1;
+          });
+        }
+        const doorCap = new THREE.Mesh(shellSection((k, i) => {
+          const p = innerRings[k][i], x = (p[0] + innerRings[k][(i + 1) % N][0]) / 2;
+          return quadOpening.get(qkey(k, i)) === "entry" && (x < L.entryDoor.x0 + 5 || x > L.entryDoor.x1 - 5);
+        }).translate(-doors.entry.pivot.position.x, 0, -doors.entry.pivot.position.z), sectionMat);
+        doorCap.visible = false;
+        doors.entry.pivot.add(doorCap);
+        cutters.push((on) => (doorCap.visible = on), (on) => (awning.group.visible = !on), (on) => lamps.forEach((l) => (l.intensity = on ? 0 : l.userData.power)));
+        lamps.forEach((l) => (l.userData.power = l.intensity));
+        statics.length = 0;
+      })();
+
+      // Shadows are redrawn only when something moves.
+      const shadowLights = [sun, ...lamps.filter((l) => l.castShadow)];
+      const redrawShadows = () => shadowLights.forEach((l) => (l.shadow.needsUpdate = true));
+      shadowLights.forEach((l) => (l.shadow.autoUpdate = false));
+      redrawShadows();
+
+      // Bounce light in the cabin for the real-time view: a grid of probes baked from the scene.
+      await loading("BAKING CABIN LIGHT");
+      const { LightProbeGrid } = await probeModule;
+      const grid = new LightProbeGrid(260, 72, 88, 16, 4, 5);
+      grid.position.set(0, 38, 0);
+      scene.add(grid);
+      (function bakeLight() {
+        const hide = (test) => {
+          const hidden = [...merged, ...dynamics].filter((m) => m.visible && test(m));
+          hidden.forEach((m) => (m.visible = false));
+          return () => hidden.forEach((m) => (m.visible = true));
+        };
+        scene.updateMatrixWorld(true);
+        let show = hide((m) => !m.userData.camp);
+        campProbe.camera.position.set(0, 24, 0);
+        campProbe.camera.update(renderer, scene);
+        show();
+        const keepOut = new Set([glass.out, glass.shield]);
+        show = hide((m) => !interiorMat(m.material) && !keepOut.has(m.material));
+        grid.bake(renderer, scene, { cubemapSize: 16, near: 0.5, far: 400, bounces: 2 });
+        show();
+        redrawShadows();
+      })();
+      merged.forEach((m) => (m.frustumCulled = false));
+
+      // The cabin's reflections are captured just ahead of the viewer, close to whatever they are
+      // facing, so metal and mirrors show the room around them rather than some other corner.
+      const probedAt = new V3(Infinity, 0, 0);
+      function probeCabin(x, y, z, step) {
+        if (Math.hypot(probedAt.x - x, probedAt.z - z) < step) return;
+        probedAt.set(x, y, z);
+        cabinProbe.camera.position.copy(probedAt);
+        cabinProbe.camera.update(renderer, scene);
+      }
+      probeCabin(24, 50, 3, 0);
 
       // ═══════════════════════════════════════════════════════════════════
       // INTERACTION
@@ -1597,12 +2469,15 @@
       let autoRotate = !reduceMotion;
       // Portrait screens need the camera further back to fit the trailer's length.
       const fitRadius = (r) => r * Math.min(2, Math.max(1, 1.2 / camera.aspect));
-      const MAX_R = () => fitRadius(1100);
+      const MAX_R = () => Math.min(1400, fitRadius(1100));
       const spherical = { theta: 0.55, phi: 1.2, r: fitRadius(520) };
       const player = { x: 0, z: 0, yaw: 0, pitch: 0, walkTarget: null };
       const keys = new Set();
 
+      // Never dip below the gravel.
+      const maxPhi = (r) => Math.min(1.62, Math.acos((L.groundY + 8 - ORBIT_TARGET.y) / r));
       function orbitPosition(s) {
+        s.phi = Math.min(s.phi, maxPhi(s.r));
         return new THREE.Vector3(
           ORBIT_TARGET.x + s.r * Math.sin(s.phi) * Math.sin(s.theta),
           ORBIT_TARGET.y + s.r * Math.cos(s.phi),
@@ -1674,6 +2549,7 @@
 
       const DOOR_X = (L.entryDoor.x0 + L.entryDoor.x1) / 2;
       const INSIDE_FOV = 58;
+      const INDOOR_EXPOSURE = 3.3;
 
       function enterCabin() {
         if (mode !== "outside" || busy) return;
@@ -1736,8 +2612,11 @@
       }
 
       function setCutaway(on) {
+        if (cutaway === on) return;
         cutaway = on;
-        renderer.clippingPlanes = on ? [new THREE.Plane(new THREE.Vector3(0, -1, 0), 50)] : [];
+cutters.forEach((f) => f(on));
+        redrawShadows();
+        kit.wake("scene");
         updateHud();
       }
 
@@ -1817,20 +2696,29 @@
       }
 
       // ─── Picking + tooltip ────────────────────────────────────────────────
+      const { acceleratedRaycast } = await bvhModule;
+      THREE.Mesh.prototype.raycast = acceleratedRaycast;
       const raycaster = new THREE.Raycaster();
       const ndc = new THREE.Vector2();
       const tooltip = document.getElementById("tooltip");
-      const pickMeshes = pickables.map((p) => p.mesh);
+      const pickMeshes = [...merged.filter((m) => !m.userData.camp || m.geometry.userData.part.some(Boolean)), ...dynamics];
+
+      // Search trees keep hovering instant. The path tracer builds them anyway; without it, a worker does.
+      async function indexParts() {
+        const { GenerateMeshBVHWorker } = await import("three-mesh-bvh/worker");
+        const worker = new GenerateMeshBVHWorker();
+        for (const { geometry } of merged) if (!geometry.boundsTree) geometry.boundsTree = await worker.generate(geometry);
+        worker.dispose();
+      }
 
       function pick(clientX, clientY) {
         ndc.x = (clientX / window.innerWidth) * 2 - 1;
         ndc.y = -(clientY / window.innerHeight) * 2 + 1;
         raycaster.setFromCamera(ndc, camera);
-        const hits = raycaster.intersectObjects(pickMeshes, false);
-        for (const h of hits) {
-          if (cutaway && h.point.y > 50) continue;
-          const entry = pickables.find((p) => p.mesh === h.object);
-          if (entry && entry.info) return { info: entry.info, point: h.point, distance: h.distance };
+        const shown = pickMeshes.filter((m) => m.visible && m.parent.visible);
+        for (const h of raycaster.intersectObjects(shown, false)) {
+          const info = PARTS[h.object.geometry.userData.part[h.face.a]];
+          if (info) return { info, point: h.point, distance: h.distance };
         }
         return null;
       }
@@ -1850,10 +2738,7 @@
       let hovered = null;
       function setHover(info) {
         if (hovered === info) return;
-        const glow = (id, on) => doors[id] && doors[id].mats.forEach((m) => m.emissive.setHex(on ? 0x0b3a26 : 0x000000));
-        if (hovered && hovered.action) glow(hovered.action, false);
         hovered = info;
-        if (info && info.action) glow(info.action, true);
         renderer.domElement.style.cursor = info && (info.action || (info.walk && mode === "inside")) ? "pointer" : "";
       }
 
@@ -1900,6 +2785,7 @@
 
       // ─── Pointer input (mouse + touch) ───────────────────────────────────
       const pointers = new Map();
+      let hoverAt = null; // resolved once per frame
       let dragDistance = 0, pinchStart = 0, pinchR = 0;
       const canvas = renderer.domElement;
 
@@ -1918,7 +2804,7 @@
       canvas.addEventListener("pointermove", (e) => {
         const prev = pointers.get(e.pointerId);
         if (!prev) {
-          if (e.pointerType === "mouse") showTooltip(pick(e.clientX, e.clientY), e.clientX, e.clientY);
+          if (e.pointerType === "mouse") hoverAt = [e.clientX, e.clientY];
           return;
         }
         const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
@@ -1936,7 +2822,7 @@
         tooltip.style.display = "none";
         if (mode === "outside") {
           spherical.theta -= dx * 0.006;
-          spherical.phi = Math.max(0.25, Math.min(1.62, spherical.phi - dy * 0.006));
+          spherical.phi = Math.max(0.25, Math.min(maxPhi(spherical.r), spherical.phi - dy * 0.006));
           applyOrbit();
         } else {
           player.yaw += dx * 0.004;
@@ -1954,6 +2840,7 @@
       canvas.addEventListener("pointerup", endPointer);
       canvas.addEventListener("pointercancel", endPointer);
       canvas.addEventListener("pointerleave", () => {
+        hoverAt = null;
         tooltip.style.display = "none";
         setHover(null);
       });
@@ -2006,6 +2893,7 @@
         $("btn-bath-door").textContent = doorOpen("bath") ? "Close bath door" : "Open bath door";
         $("btn-awning").textContent = awning.state.target ? "Retract awning" : "Extend awning";
         $("btn-awning").hidden = inside;
+        $("btn-awning").disabled = cutaway; // the canopy is above the cut
         $("hint-outside").hidden = inside;
         $("hint-inside").hidden = !inside;
         $("reticle").style.display = inside ? "block" : "none";
@@ -2022,33 +2910,33 @@
       });
       document.querySelectorAll("[data-jump]").forEach((b) => b.addEventListener("click", () => jumpTo(b.dataset.jump)));
 
-      // ─── Resize ───────────────────────────────────────────────────────────
-      window.addEventListener("resize", () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      });
-
       // ─── Render loop ──────────────────────────────────────────────────────
-      const clock = new THREE.Clock();
+      let last = performance.now();
       let lastLoc = "";
       applyOrbit();
       updateHud();
 
+      const approach = (now, target, k) => (Math.abs(target - now) < 0.0006 ? target : now + (target - now) * Math.min(1, k));
+      let exposure = 1.12;
       function animate() {
         requestAnimationFrame(animate);
-        const dt = Math.min(0.05, clock.getDelta());
+        const t0 = performance.now(), dt = Math.min(0.05, (t0 - last) / 1000);
+        last = t0;
 
         for (const d of Object.values(doors)) {
-          d.angle += (d.target - d.angle) * Math.min(1, dt * (reduceMotion ? 30 : 5));
+          if (d.angle === d.target) continue;
+          d.angle = approach(d.angle, d.target, dt * (reduceMotion ? 30 : 5));
           d.pivot.rotation.y = d.sign * d.angle;
+          redrawShadows();
+          kit.wake("transforms");
         }
         for (const anim of [awning, shower]) {
           const st = anim.state;
-          if (Math.abs(st.target - st.t) > 0.001) {
-            st.t += (st.target - st.t) * Math.min(1, dt * (reduceMotion ? 30 : 3));
-            anim.update();
-          }
+          if (st.t === st.target || anim.locked?.()) continue;
+          st.t = approach(st.t, st.target, dt * (reduceMotion ? 30 : 3));
+          anim.update();
+          redrawShadows();
+          kit.wake("scene");
         }
 
         if (path) {
@@ -2094,9 +2982,36 @@
           }
         }
 
-        renderer.render(scene, camera);
+        // Eyes adapt between daylight and the cabin.
+        const p = camera.position, indoors = Math.abs(p.x) < L.halfLen && Math.abs(p.z) < L.halfWid && p.y < L.crownY;
+        const goal = indoors ? INDOOR_EXPOSURE : 1.12;
+        exposure += (goal - exposure) * Math.min(1, dt * (reduceMotion ? 60 : 3.5));
+        kit.uExposure.value = exposure;
+
+        if (indoors) {
+          const f = camera.getWorldDirection(new V3()), clampTo = (v, m) => Math.max(-m, Math.min(m, v));
+          const bath = inBath(p.x, p.z);
+          probeCabin(clampTo(p.x + f.x * (bath ? 8 : 46), 112), 54, bath ? p.z : clampTo(p.z + f.z * 46, 18), 14);
+        }
+
+        if (hoverAt && !pointers.size) {
+          showTooltip(pick(...hoverAt), ...hoverAt);
+          hoverAt = null;
+        }
+        kit.frame();
       }
       animate();
+      document.body.classList.add("ready");
+      document.getElementById("loading").textContent = "";
+      document.getElementById("stat-render").addEventListener("click", (e) => kit.setTracing(e.currentTarget.getAttribute("aria-pressed") !== "true"));
+      if (!kit.tracing) setTimeout(() => indexParts().catch(console.warn), 1500);
+      window.diagram = { kit, spherical, player, applyOrbit, applyPlayer, settleInside, setDoor, setAwning, setCutaway, enterCabin, exitCabin, jumpTo, awning, shower, doors, grid, merged, pick, stop: () => (autoRotate = false), get mode() { return mode; }, get busy() { return busy; } };
+      })().catch((e) => {
+        console.error(e);
+        window.diagramError = String(e.stack || e);
+        document.querySelector("#stat-render .stat-value").textContent = "UNAVAILABLE";
+        document.getElementById("loading").textContent = "THIS BROWSER COULD NOT DRAW THE SCENE";
+      });
     </script>
   </body>
 </html>
