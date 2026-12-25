@@ -38,7 +38,7 @@
   const PLAN = {
     asphalt: { poly: [[-33, -12.5], [-45, -5.5], [-48, -13], [-50.5, -21], [-54, -26], [-52.5, -32], [-44, -32.5], [-41, -34], [-32.5, -20.5]],
       lines: [[[[6, -20], [-3, -24], [-10, -24], [-20, -19], [-30, -15.5], [-38, -14]], 5.6], [[[-47, -30], [-51, -36], [-55, -41.5]], 5], [[[-50, -25], [-58, -22.5], [-64, -26], [-67.5, -31]], 7], [[[-57, -21], [-60, -14], [-61.5, -8], [-66.5, -1]], 5.2]] },
-    gravel: [[[[-60, -12], [-55, -6], [-51.5, -2.5], [-46.5, 6], [-42, 14], [-35, 27], [-30, 34], [-28, 39]], 4], [[[-67, -30], [-70, -36], [-72.5, -42]], 6]],
+    gravel: [[[[-60, -12], [-57, -8.2], [-53.7, -4.5], [-50.5, 0.6], [-49.2, 3.5], [-48.2, 6.4], [-47.1, 9.4], [-45.8, 12.2], [-44.2, 14.8], [-40.4, 19.4], [-36.6, 24.0], [-33.9, 29.6], [-31.1, 35.0], [-29.6, 37.6]], 3.4], [[[-67, -30], [-70, -36], [-72.5, -42]], 6]],
     lawns: [[[-32, -21.5], [-26, -17.8], [-16.5, -22], [-9, -28.5], [-37, -64], [-49, -58], [-52, -45], [-42, -35]], [[-54, -28.5], [-52, -32], [-57.5, -40], [-64, -36], [-60, -29]],
       [[-27.9, 14], [-21.7, 9.9], [-19, 2], [-29, -3], [-37, 2.5]], [[-12, 27], [-14, 13], [-19, 3], [-23, -12], [-29, -14.5], [-18, -14.3], [-6, -21], [13, 3], [4, 12]], [[-58, 1], [-55, -5], [-49.5, 4.5], [-54, 6]]],
     clearing: [[-72, 45], [-82, 41], [-88, 30], [-91, 20], [-92, 8], [-86, 12], [-79.5, 27], [-75, 37]],
@@ -395,14 +395,14 @@
       for (const s of [-1, 1]) onWall(L, W, "x+", s * W * 0.32, 1.35, win(W * 0.17, 1.05, front === "clap" && W < 5.6));
       onWall(L, W, "x+", 0, wall + rise * 0.55, () => siding !== "log" && box("trim", 0.45, 0.45, 0.05, 0, 0, 0.03));
     } else {
-      onWall(L, W, "z+", 0, 1.05, door());
-      for (const s of [-1, 1]) onWall(L, W, "z+", s * L * 0.31, 1.35, win(0.95, 1.1, true));
+      onWall(L, W, "z+", c.door || 0, 1.05, door());
+      for (const u of c.wins || [-L * 0.31, L * 0.31]) onWall(L, W, "z+", u, 1.35, win(0.95, 1.1, true));
     }
     for (const [side, u] of windows) onWall(L, W, side, u, 1.4, win(0.85, 1.05, siding === "clap"));
     // deck
     if (deck) {
-      const { depth, width, mat = "greyDeck", stairs = "end", shade = "red" } = deck, y = -0.08;
-      const X0 = gx ? L / 2 : -width / 2, X1 = gx ? L / 2 + depth : width / 2, Z0 = gx ? -width / 2 : W / 2, Z1 = gx ? width / 2 : W / 2 + depth;
+      const { depth, width, mat = "greyDeck", stairs = "end", shade = "red", shift = 0, exit = 0 } = deck, y = -0.08;
+      const X0 = gx ? L / 2 : shift - width / 2, X1 = gx ? L / 2 + depth : shift + width / 2, Z0 = gx ? -width / 2 : W / 2, Z1 = gx ? width / 2 : W / 2 + depth;
       const under = floor - Math.min(...[[X0, Z0], [X1, Z0], [X0, Z1], [X1, Z1]].map(([x, z]) => groundY(...plot(at, yaw, x, z)))) + 0.2;
       const n = Math.round((Z1 - Z0) / 0.15);
       for (let i = 0; i < n; i++) box(mat, X1 - X0, 0.05, 0.135, (X0 + X1) / 2, y, Z0 + (i + 0.5) * 0.15);
@@ -425,6 +425,18 @@
         step(s);
         umbrella(shade, X0 + depth * 0.55, y, s * -width * 0.24);
         grill(X0 + depth * 0.7, y, s * width * 0.22);
+      } else if (exit) {
+        // steps leave one end of the deck and run along the building
+        const X = exit > 0 ? X1 : X0, za = deck.inner ? Z0 + 0.1 : Z1 - w, zb = za + w;
+        let run = 1, drop = -1;
+        for (let k = 0; k < 4; k++) { drop = groundY(...plot(at, yaw, X + exit * run, (za + zb) / 2)) - floor; run = Math.max(1, Math.round((y - drop) / 0.19)) * 0.27; }
+        const count = Math.round(run / 0.27);
+        for (let i = 1; i <= count; i++) box(mat, 0.3, 0.05, w, X + exit * i * 0.27, lerp(y, drop, i / count), (za + zb) / 2);
+        for (const z of [za, zb]) rail(mat, X, z, X + exit * run, z, y, drop);
+        rail(mat, X0 + X1 - X, Z0, X0 + X1 - X, Z1, y); rail(mat, X0, Z1, X1, Z1, y);
+        deck.inner ? rail(mat, X, zb, X, Z1, y) : rail(mat, X, Z0, X, za, y);
+        umbrella(shade, X - exit * (X1 - X0) * 0.68, y, Z0 + depth * 0.55);
+        grill(X - exit * 1.7, y, Z0 + 0.6);
       } else {
         rail(mat, X0, Z0, X0, Z1, y); rail(mat, X1, Z0, X1, Z1, y); rail(mat, X0, Z1, -w / 2, Z1, y); rail(mat, w / 2, Z1, X1, Z1, y);
         step(1);
@@ -444,9 +456,9 @@
     { no: 4, name: "Lily Pond", type: "STUDIO · LOG CABIN", at: [-76.2, -28.4], L: 6, W: 5, siding: "log", roof: "oldRoof", deck: deckLog, windows: [["z-", 0]], desc: "Position matched to aerial photos." },
     { no: 5, name: "Fernalds Neck", type: "STUDIO · LOG CABIN", at: [-73.6, -20], L: 6.2, W: 5.2, siding: "log", roof: "oldRoof", deck: deckLog, windows: [["z-", 0]], desc: "Position matched to aerial photos." },
     { no: 6, name: "Murray Hill", type: "STUDIO · LOG, GREY FRONT", at: [-67.8, -10.2], L: 6.2, W: 4.8, siding: "log", front: "clap", roof: "oldRoof", deck: { depth: 2, width: 4.8, stairs: "z-" }, windows: [["z+", 0]], desc: "Position matched to aerial photos." },
-    { no: 7, name: "Moose Point", type: "1 BEDROOM", at: [-61.6, 2.4], L: 9.6, W: 5.6, raise: 1.1, deck: { depth: 3, width: 6, skirt: "white", stairs: "z+" }, windows: [["z+", -2], ["z-", 0]], desc: "The highest deck, facing the bay." },
-    { no: 8, name: "Bald Rock Mountain", type: "2 BEDROOM", at: [-51.6, 13.2], L: 6.6, W: 6, raise: 0.9, deck: { depth: 2.4, width: 5.4, stairs: "z+" }, windows: [["z+", 0], ["z-", 0]], desc: "Position matched to aerial photos." },
-    { no: 9, name: "Mount Megunticook", type: "2 BEDROOM", at: [-43.2, 25.2], L: 8.6, W: 5, turn: Math.PI / 2, deck: { side: "z+", depth: 2.3, width: 6 }, windows: [["x+", 0], ["x-", 0]], desc: "Position estimated: trees hide it from the air." },
+    { no: 7, name: "Moose Point", type: "1 BEDROOM", at: [-62.8, 3.3], L: 9.6, W: 5.6, raise: 1.1, deck: { depth: 3, width: 6, skirt: "white", stairs: "z+" }, windows: [["z+", -2], ["z-", 0]], desc: "The highest deck, facing the bay." },
+    { no: 8, name: "Bald Rock Mountain", type: "2 BEDROOM", at: [-50.7, 18.5], L: 6.6, W: 6.4, raise: 0.5, door: 1.6, wins: [-1.9, -0.2], deck: { side: "z+", depth: 3, width: 5, shift: 1.1, exit: 1 }, windows: [["x+", -1.3], ["x+", 1.3], ["z-", 0]], desc: "Position matched to aerial photos." },
+    { no: 9, name: "Mount Megunticook", type: "2 BEDROOM", at: [-43.5, 26.9], L: 8.6, W: 5, turn: Math.PI / 2, door: 1.1, wins: [-2.7, -0.6, 3.2], deck: { side: "z+", depth: 2.3, width: 4.6, shift: -0.3, exit: -1, inner: true }, windows: [["x+", 0], ["x-", 0]], desc: "Position estimated from ground photos and the slope: trees hide it from the air." },
     { no: 10, name: "Tanglewood", type: "1 BEDROOM", at: [-58.2, -47.3], L: 8, W: 4.6, turn: Math.PI, raise: 0.7, deck: { side: "z+", depth: 2.2, width: 7.4, mat: "greyDeck", shade: "sand" }, windows: [["x-", 0]], desc: "Beside the parking lot." },
     { no: 11, name: "Maiden Cliff", type: "STUDIO", at: [-23.6, 35.4], L: 6, W: 6, turn: Math.PI, raise: 0.25, rise: 1.5, windows: [["z+", 0]], desc: "Ground-level patio, nearest the owner's yard." }
   ];
