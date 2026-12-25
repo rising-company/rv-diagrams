@@ -12,7 +12,7 @@
   const MAX_PT_PIXELS = 2.4e6;
   const params = new URLSearchParams(location.search);
 
-  async function start({ container, fov = 42, near = 0.1, far = 100, samples = 160, gi = {}, bloom = 0.12, vignette = 0.28, onStatus = () => {} }) {
+  async function start({ container, fov = 42, near = 0.1, far = 100, samples = 160, gi = {}, bloom = 0.12, vignette = 0.28, trace = true, onStatus = () => {} }) {
     samples = Number(params.get("spp")) || samples;
     const [THREE, TSL, { ssgi }, { traa }, { reprojectedBeauty }, { bloom: bloomNode }] = await Promise.all([
       import("three/webgpu"),
@@ -92,7 +92,7 @@
 
     // ─── Path tracer ─────────────────────────────────────────────────────────────────────────
     let tracer = null, tracerScene = "none"; // none | building | ready
-    let tracing = webgpu && !params.has("raster");
+    let tracing = trace && webgpu && !params.has("raster");
     let enabled = tracing, stillSince = 0, dirty = new Set(["scene"]), traced = false, failed = false, finished = false;
     let lastSamples = 0, denoiseWait = false;
     const hooks = { beforeTrace: [], afterTrace: [], beforeView: [] };
@@ -223,7 +223,7 @@
         : { mode: "REAL-TIME", detail: "PREPARING TRACE" };
       if (label.mode !== stats.mode || label.detail !== stats.detail) {
         Object.assign(stats, label);
-        onStatus({ ...label, canTrace: webgpu && !failed, enabled });
+        onStatus({ ...label, canTrace: trace && webgpu && !failed, enabled });
       }
     }
 
